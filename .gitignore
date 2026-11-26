@@ -1,0 +1,21 @@
+# IDE
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+
+# Backend (Maven)
+backend/target/
+
+# Frontend (Angular)
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+# Môi trường và bí mật: không commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key

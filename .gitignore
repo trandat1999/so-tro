@@ -19,3 +19,10 @@ frontend/.angular/
 !.env.example
 *.pem
 *.key
+
+# Tri?n khai: d? li?u và bí m?t sinh ra khi ch?y trên VPS
+backups/
+deploy/certbot/
+deploy/rclone/*
+!deploy/rclone/.gitkeep
+

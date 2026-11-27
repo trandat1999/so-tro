@@ -1,0 +1,117 @@
+# Cấu hình PRODUCTION của Sổ Trọ (một VPS nhỏ): Nginx (web) + backend + Postgres + backup.
+# Dùng: docker compose -f docker-compose.prod.yml --env-file .env <lệnh>   (hoặc đặt COMPOSE_FILE trong .env)
+# Hướng dẫn đầy đủ: docs/deploy.md. File docker-compose.yml ở thư mục gốc chỉ dành cho DEV.
+#
+# Chỉ service `web` công bố cổng ra ngoài (80/443). db và backend chỉ nằm trong mạng nội bộ của Docker.
+
+# Đặt tên project riêng để volume/container KHÔNG trùng với docker-compose.yml (dev),
+# tránh việc `down -v` của production xóa nhầm dữ liệu dev hoặc ngược lại.
+name: sotro-prod
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sotro}
+      POSTGRES_USER: ${POSTGRES_USER:-sotro}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Cần đặt POSTGRES_PASSWORD trong .env}
+    volumes:
+      - sotro-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    logging: &default-logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  backend:
+    build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-sotro}
+      DB_USERNAME: ${POSTGRES_USER:-sotro}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Cần đặt POSTGRES_PASSWORD trong .env}
+      JWT_SECRET: ${JWT_SECRET:?Cần đặt JWT_SECRET trong .env}
+      CRYPTO_KEY: ${CRYPTO_KEY:?Cần đặt CRYPTO_KEY trong .env}
+      # Frontend và API cùng origin (https://${DOMAIN}) nên không cần CORS.
+      # Chưa có profile "prod" và chưa có biến cấu hình CORS trong backend: không đặt SPRING_PROFILES_ACTIVE.
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *default-logging
+
+  web:
+    build: ./frontend
+    environment:
+      DOMAIN: ${DOMAIN:?Cần đặt DOMAIN trong .env}
+      # Chỉ thay biến ${DOMAIN} trong template, không đụng tới biến nginx ($host, $scheme...).
+      NGINX_ENVSUBST_FILTER: "^DOMAIN$$"
+    ports:
+      - "${WEB_HTTP_PORT:-80}:80"
+      - "${WEB_HTTPS_PORT:-443}:443"
+    volumes:
+      # Mặc định dùng cấu hình HTTPS. Khi khởi tạo chứng chỉ lần đầu (hoặc chạy thử cục bộ) đặt
+      # NGINX_CONF=./deploy/nginx/nginx.local.conf để chạy HTTP thuần.
+      - ${NGINX_CONF:-./deploy/nginx/nginx.prod.conf}:/etc/nginx/templates/default.conf.template:ro
+      - ./deploy/nginx/app-locations.conf:/etc/nginx/snippets/app-locations.conf:ro
+      - ./deploy/certbot/conf:/etc/letsencrypt:ro
+      - ./deploy/certbot/www:/var/www/certbot:ro
+    depends_on:
+      - backend
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Xin / gia hạn chứng chỉ Let's Encrypt. Không tự chạy: dùng `docker compose --profile tls run --rm certbot ...`
+  certbot:
+    image: certbot/certbot
+    profiles: ["tls"]
+    volumes:
+      - ./deploy/certbot/conf:/etc/letsencrypt
+      - ./deploy/certbot/www:/var/www/certbot
+
+  # Sao lưu Postgres hằng ngày lúc 02:30 giờ Việt Nam, ghi vào ./backups, giữ BACKUP_RETENTION_DAYS ngày.
+  backup:
+    image: postgres:17-alpine
+    command: ["sh", "/scripts/backup-loop.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-sotro}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Cần đặt POSTGRES_PASSWORD trong .env}
+      PGDATABASE: ${POSTGRES_DB:-sotro}
+      BACKUP_DIR: /backups
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      BACKUP_RUN_ON_START: ${BACKUP_RUN_ON_START:-false}
+    volumes:
+      - ./deploy/backup:/scripts:ro
+      - ./backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Đẩy ./backups ra ngoài VPS bằng rclone (tùy chọn): bật bằng `--profile offsite`
+  # và đặt OFFSITE_RCLONE_REMOTE. File cấu hình rclone nằm ở deploy/rclone/rclone.conf (không commit).
+  offsite:
+    image: rclone/rclone:latest
+    profiles: ["offsite"]
+    entrypoint: ["sh", "/scripts/offsite-loop.sh"]
+    environment:
+      OFFSITE_RCLONE_REMOTE: ${OFFSITE_RCLONE_REMOTE:-}
+      OFFSITE_RETENTION_DAYS: ${OFFSITE_RETENTION_DAYS:-30}
+      OFFSITE_RUN_ON_START: ${OFFSITE_RUN_ON_START:-false}
+      RCLONE_CONFIG: /config/rclone/rclone.conf
+    volumes:
+      - ./deploy/backup:/scripts:ro
+      - ./backups:/backups:ro
+      - ./deploy/rclone:/config/rclone
+    restart: unless-stopped
+    logging: *default-logging
+
+volumes:
+  sotro-db-data:

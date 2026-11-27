@@ -18,6 +18,10 @@ export class RoomApi {
     return this.http.get<PageResponse<Room>>(this.url(propertyId), { params });
   }
 
+  get(propertyId: number, roomId: number): Observable<Room> {
+    return this.http.get<Room>(`${this.url(propertyId)}/${roomId}`);
+  }
+
   create(propertyId: number, request: RoomRequest): Observable<Room> {
     return this.http.post<Room>(this.url(propertyId), request);
   }

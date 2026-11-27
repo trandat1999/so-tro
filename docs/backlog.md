@@ -33,3 +33,14 @@
 ## Sau MVP (đã nêu trong CLAUDE.md mục 5)
 - Quên mật khẩu, đổi mật khẩu.
 - Nhắc nợ tự động, Zalo ZNS, khách thuê tự đăng nhập, báo cáo thu chi, quản lý sửa chữa, phân quyền nhiều nhân viên, bậc thang giá điện, gói đăng ký.
+
+## Giao diện và API (phát sinh từ giai đoạn 5-7)
+- [ ] **API lọc hóa đơn chưa thu đủ:** hiện danh sách hóa đơn chỉ lọc được một trạng thái, nên frontend gọi UNPAID và PARTIAL rồi gộp (mỗi lần tối đa 200 hóa đơn). Nên thêm bộ lọc "chưa thu đủ" phân trang đúng.
+- [ ] **API hóa đơn cần thu theo phòng:** frontend phải tải toàn bộ hóa đơn chưa thu của cơ sở để tìm hóa đơn mới nhất của phòng. Nên thêm endpoint trả thẳng hóa đơn cần thu của một phòng.
+- [ ] **Thẻ phòng trên màn hình hẹp:** thẻ 3 cột làm chữ "Nợ" và số tiền xuống dòng.
+- [ ] **Sơ đồ phòng:** chưa có nút "Thu tiền" nhanh từ thẻ phòng.
+- [ ] **Trang /cong-no:** chưa có tìm kiếm, phân trang và spec riêng (logic được phủ bởi debts.spec.ts, bản thân trang kiểm tra tay trên trình duyệt).
+- [ ] **Chống bấm lưu hai lần:** mới làm ở hộp thoại thu tiền, các màn hình khác chưa có.
+- [ ] **Chốt số điện nước:** chưa có chế độ ngoại tuyến hay lưu nháp.
+- [ ] **Kiểm tra tay chưa làm:** PAYMENT_EXCEEDS_DEBT và INVOICE_CARRIED_OVER từ backend (giao diện chặn trước nên chưa gặp), và dòng DEPOSIT thật (cần một ca trả phòng thật).
+- [ ] **Lỗi tải công nợ:** nếu GET /invoices/debts lỗi, interceptor vẫn hiện toast lỗi dù sơ đồ phòng vẫn dùng được. Nên giảm thành thông báo nhẹ.

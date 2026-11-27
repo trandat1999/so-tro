@@ -188,9 +188,9 @@ Mỗi giai đoạn làm trong một phiên riêng, hoàn tất đủ code + test
 - [x] Giai đoạn 2: Auth + multi-tenant
 - [x] Giai đoạn 3: Property, room, service
 - [x] Giai đoạn 4: Tenant, contract
-- [ ] Giai đoạn 5: Meter reading
-- [ ] Giai đoạn 6: Sinh hóa đơn
-- [ ] Giai đoạn 7: Payment, công nợ
+- [x] Giai đoạn 5: Meter reading
+- [x] Giai đoạn 6: Sinh hóa đơn
+- [x] Giai đoạn 7: Payment, công nợ
 - [ ] Giai đoạn 8: Hóa đơn công khai + VietQR
 - [ ] Giai đoạn 9: Dashboard, PWA, tinh chỉnh mobile
 - [ ] Giai đoạn 10: Deploy, backup

@@ -240,3 +240,13 @@ Ghi lại các quyết định nghiệp vụ và kỹ thuật, theo quy ước t
 
 ### Chưa làm (ghi vào `docs/backlog.md`)
 - Giao diện hiển thị khoản "trừ cọc" và khoản nợ còn lại khi cọc không đủ (làm cùng giao diện giai đoạn 7).
+
+## Giao diện giai đoạn 5-7
+
+- **Kỳ mặc định:** tháng hiện tại theo Asia/Ho_Chi_Minh. Kỳ tương lai bị chặn (PERIOD_IN_FUTURE), nút chọn tháng sau bị khóa ở tháng hiện tại.
+- **Thời điểm thu:** mặc định là lúc bấm lưu. Chỉ gửi paidAt khi người dùng đổi giờ, và không cho chọn ngày tương lai.
+- **Hóa đơn cần thu của phòng:** công nợ kỳ trước đã gộp vào hóa đơn kỳ sau, nên nút "Thu tiền" luôn dẫn tới hóa đơn chưa thu có kỳ mới nhất (kỳ bằng nhau thì lấy id lớn nhất).
+- **Thu quá số còn nợ:** bị chặn cả ở giao diện lẫn backend. Không cho trả dư.
+- **Khoản trừ cọc (DEPOSIT):** do hệ thống ghi khi trả phòng, giao diện hiển thị "Trừ cọc khi trả phòng" và không có nút xóa.
+- **Chốt số điện nước:** Enter chuyển sang ô kế tiếp. Lỗi cứng (chỉ số giảm, không đánh dấu thay đồng hồ) hiện ngay tại dòng. Cảnh báo bất thường mở hộp xác nhận rồi gửi lại với confirmWarnings.
+- **Trang công nợ /cong-no:** danh sách phòng nợ, nợ nhiều nhất trước, có tổng. Mỗi dòng dẫn tới hóa đơn cần thu.

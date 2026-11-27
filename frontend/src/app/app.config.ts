@@ -10,7 +10,8 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { vi as dateFnsVi } from 'date-fns/locale/vi';
-import { NZ_DATE_LOCALE, provideNzI18n, vi_VN } from 'ng-zorro-antd/i18n';
+import { provideNzDateFnsAdapter } from 'ng-zorro-antd/core/time';
+import { provideNzI18n, vi_VN } from 'ng-zorro-antd/i18n';
 import { routes } from './app.routes';
 import { errorInterceptor } from './core/api/error.interceptor';
 import { authInterceptor } from './core/auth/auth.interceptor';
@@ -31,7 +32,9 @@ export const appConfig: ApplicationConfig = {
     }),
     { provide: LOCALE_ID, useValue: 'vi' },
     provideNzI18n(vi_VN),
-    { provide: NZ_DATE_LOCALE, useValue: dateFnsVi },
+    // Ô chọn ngày của ng-zorro 22 bắt buộc có adapter; dùng date-fns (đã có sẵn) với locale tiếng Việt.
+    // Adapter cũng là nơi đặt NZ_DATE_LOCALE nên không khai báo token này riêng nữa.
+    provideNzDateFnsAdapter({ locale: dateFnsVi }),
     provideAppUi(),
   ],
 };

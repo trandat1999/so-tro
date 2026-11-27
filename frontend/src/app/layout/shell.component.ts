@@ -9,6 +9,7 @@ import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { APP_PATHS } from '../core/app-paths';
 import { AuthService } from '../core/auth/auth.service';
 import { CurrentPropertyStore } from '../features/properties/current-property.store';
+import { InstallBannerComponent } from './install-banner.component';
 
 /**
  * Khung chung sau khi đăng nhập: thanh trên (tên app, chọn cơ sở, đăng xuất),
@@ -18,6 +19,7 @@ import { CurrentPropertyStore } from '../features/properties/current-property.st
   selector: 'app-shell',
   imports: [
     FormsModule,
+    InstallBannerComponent,
     RouterLink,
     RouterLinkActive,
     RouterOutlet,

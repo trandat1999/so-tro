@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { InstallPromptService } from './core/pwa/install-prompt.service';
 
 @Component({
   imports: [RouterOutlet],
@@ -7,4 +8,9 @@ import { RouterOutlet } from '@angular/router';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app.html',
 })
-export class App {}
+export class App {
+  constructor() {
+    // Tạo sớm để bắt được eforeinstallprompt, sự kiện này chỉ bắn một lần và có thể rất sớm.
+    inject(InstallPromptService);
+  }
+}

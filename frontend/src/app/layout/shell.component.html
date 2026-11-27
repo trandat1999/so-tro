@@ -21,6 +21,7 @@
 
 <main class="shell-main">
   @if (store.loaded()) {
+    <app-install-banner />
     <router-outlet />
   } @else if (loadFailed()) {
     <nz-alert nzType="error" nzShowIcon nzMessage="Không tải được dữ liệu" />

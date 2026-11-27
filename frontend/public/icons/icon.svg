@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Sổ Trọ">
+  <rect width="512" height="512" rx="112" fill="#1565c0"/>
+  <polygon points="256,84 444,238 444,428 68,428 68,238" fill="#ffffff"/>
+  <polygon points="140,270 372,270 372,292 140,292" fill="#1565c0"/>
+  <polygon points="140,322 372,322 372,344 140,344" fill="#1565c0"/>
+  <polygon points="140,374 372,374 372,396 140,396" fill="#1565c0"/>
+</svg>

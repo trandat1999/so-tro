@@ -1,0 +1,64 @@
+<form nz-form nzLayout="vertical" [formGroup]="form" (ngSubmit)="confirm()">
+  <p class="intro">
+    Phòng <strong>{{ contract.roomCode }}</strong>. Chọn ngày khách trả phòng, hệ thống sẽ tính tiền
+    hoàn lại.
+  </p>
+
+  <app-form-field label="Ngày trả phòng" [control]="form.controls.endDate" [required]="true">
+    <nz-date-picker
+      formControlName="endDate"
+      nzSize="large"
+      [nzFormat]="dateFormat"
+      [nzAllowClear]="false"
+      [nzDisabledDate]="disabledDate"
+    />
+  </app-form-field>
+
+  <app-form-field
+    label="Chi phí khác (sửa chữa, mất đồ...)"
+    [control]="form.controls.otherCharges"
+    hint="Nhập 0 nếu không có"
+  >
+    <nz-input-number
+      nzSize="large"
+      formControlName="otherCharges"
+      nzAddonAfter="đ"
+      [nzMin]="0"
+      [nzControls]="false"
+      [nzFormatter]="formatter"
+      [nzParser]="parser"
+    />
+  </app-form-field>
+
+  <section class="summary" aria-live="polite">
+    @if (settlement(); as s) {
+      <div class="line">
+        <span>Tiền phòng đến ngày trả</span><strong>{{ s.finalRent | vnd }}</strong>
+      </div>
+      <div class="line">
+        <span>Tiền cọc đã nhận</span><strong>{{ s.deposit | vnd }}</strong>
+      </div>
+      <div class="line">
+        <span>Chi phí khác</span><strong>{{ s.otherCharges | vnd }}</strong>
+      </div>
+      @if (refund(); as r) {
+        <div class="line result" [class.owes]="r.customerOwes">
+          <span>{{ r.label }}</span>
+          <strong>{{ r.amount | vnd }}</strong>
+        </div>
+      }
+    } @else if (previewing()) {
+      <div class="loading"><nz-spin nzSimple /> Đang tính tiền...</div>
+    } @else {
+      <p class="hint">Nhập đủ thông tin để xem số tiền hoàn lại.</p>
+    }
+    <p class="note">{{ note }}</p>
+  </section>
+
+  <app-dialog-actions
+    saveText="Xác nhận trả phòng"
+    [saving]="saving()"
+    [saveDisabled]="settlement() === null"
+    (cancelled)="modal.close()"
+  />
+</form>

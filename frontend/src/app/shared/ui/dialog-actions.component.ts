@@ -10,7 +10,14 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
     <div class="actions">
       <div class="extra"><ng-content /></div>
       <button nz-button nzSize="large" type="button" (click)="cancelled.emit()">Hủy</button>
-      <button nz-button nzType="primary" nzSize="large" type="submit" [nzLoading]="saving()">
+      <button
+        nz-button
+        nzType="primary"
+        nzSize="large"
+        type="submit"
+        [nzLoading]="saving()"
+        [disabled]="saveDisabled()"
+      >
         {{ saveText() }}
       </button>
     </div>
@@ -30,5 +37,6 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
 export class DialogActionsComponent {
   readonly saving = input(false);
   readonly saveText = input('Lưu');
+  readonly saveDisabled = input(false);
   readonly cancelled = output<void>();
 }

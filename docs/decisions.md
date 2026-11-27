@@ -14,9 +14,12 @@ Ghi lại các quyết định nghiệp vụ và kỹ thuật, theo quy ước t
 - **Quyết định:** dùng Vitest do Angular CLI mới sinh sẵn, không dùng Jasmine/Karma.
 - **Lý do:** CLAUDE.md liệt kê Jasmine/Karma hoặc Jest. Vitest là lựa chọn mặc định hiện tại của Angular, API gần với Jest, và không cần cài trình duyệt để test.
 
-### Thư viện UI: chưa chọn, để sang giai đoạn 3
-- **Quyết định:** chưa thêm Angular Material hay PrimeNG ở giai đoạn 1.
-- **Lý do:** quy tắc "không thêm thư viện nếu không cần". Giai đoạn 1 chỉ cần skeleton. Sẽ chọn khi làm màn hình đầu tiên (giai đoạn 3).
+### Thư viện UI: ng-zorro-antd (Ant Design cho Angular)
+- **Quyết định:** dùng `ng-zorro-antd` 22.2.1 (peer deps khớp Angular 22). Không dùng Angular Material / PrimeNG.
+- **Lý do:** theo yêu cầu của chủ dự án. Ant Design có sẵn table, form, modal, input-number... phù hợp các màn hình nhập liệu của chủ trọ.
+- **Phụ thuộc trực tiếp thêm:** `date-fns` ^4.4.0 (ng-zorro dùng cho ngày tháng), `@ant-design/icons-angular` ^22.1.1 (icon). `@angular/cdk` chỉ còn là phụ thuộc gián tiếp của ng-zorro.
+- **Cấu hình:** locale tiếng Việt qua `provideNzI18n(vi_VN)` + `NZ_DATE_LOCALE` (date-fns `vi`) + `LOCALE_ID 'vi'` trong `app.config.ts`. Icon chỉ đăng ký những icon đang dùng trong `core/ui/app-icons.ts`. CSS nạp bản đầy đủ `ng-zorro-antd.min.css` trong `angular.json`.
+- **Budget bundle:** CSS đầy đủ nặng ~557 kB thô (~51 kB gzip), nên nâng ngưỡng cảnh báo `initial` lên 900 kB (lỗi 1,2 MB). Khi tối ưu ở giai đoạn 9 có thể chuyển sang nạp style theo component.
 
 ### PostgreSQL 17
 - **Quyết định:** dùng `postgres:17-alpine` cho cả Docker Compose và Testcontainers.

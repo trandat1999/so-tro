@@ -32,7 +32,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   const auth = inject(AuthService);
   const router = inject(Router);
-  const endSession = () => auth.logout(router.url);
+  const endSession = () => auth.logout(router.url, false);
 
   const token = auth.accessToken();
   const authorized = token ? withBearer(req, token) : req;

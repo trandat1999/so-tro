@@ -121,6 +121,8 @@ describe('authInterceptor', () => {
     expect(status).toBe(401);
     expect(storage.read()).toBeNull();
     expect(navigate).toHaveBeenCalled();
+    // Phiên đã bị từ chối thì không cần gọi thu hồi token.
+    backend.expectNone('/api/v1/auth/logout');
   });
 
   it('keeps the session when the refresh fails only because of the network', () => {
@@ -141,5 +143,26 @@ describe('authInterceptor', () => {
 
     expect(status).toBe(409);
     expect(storage.read()).not.toBeNull();
+  });
+
+  it('revokes the refresh token on user logout without a Bearer header, then clears the session', () => {
+    TestBed.inject(AuthService).logout();
+
+    const req = backend.expectOne('/api/v1/auth/logout');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ refreshToken: 'refresh-1' });
+    expect(req.request.headers.has('Authorization')).toBe(false);
+    expect(storage.read()).toBeNull();
+    expect(navigate).toHaveBeenCalled();
+    req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('still logs out locally when the revoke request fails', () => {
+    TestBed.inject(AuthService).logout();
+
+    backend.expectOne('/api/v1/auth/logout').error(new ProgressEvent('error'));
+
+    expect(storage.read()).toBeNull();
+    expect(navigate).toHaveBeenCalled();
   });
 });

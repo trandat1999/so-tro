@@ -13,7 +13,13 @@ export const API_BASE = '/api/v1';
 export const SKIP_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
 
 // /public/: endpoint khách thuê xem hóa đơn, không cần đăng nhập nên không gắn Bearer và không refresh.
-const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/public/'];
+const PUBLIC_AUTH_PATHS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/logout',
+  '/public/',
+];
 
 export function isApiUrl(url: string): boolean {
   return url.startsWith(`${API_BASE}/`);

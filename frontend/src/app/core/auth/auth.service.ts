@@ -1,8 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, finalize, map, shareReplay, tap, throwError } from 'rxjs';
-import { API_BASE } from '../api/api-config';
+import { API_BASE, SKIP_ERROR_TOAST } from '../api/api-config';
 import { APP_PATHS } from '../app-paths';
 import { AuthTokens, LoginRequest, Owner, RegisterRequest, TokenResponse } from './auth.models';
 import { TokenStorage } from './token-storage';
@@ -64,8 +64,23 @@ export class AuthService {
     return this.refreshInFlight$;
   }
 
-  /** Đăng xuất chủ động hoặc khi phiên hết hạn: xóa token và quay về màn hình đăng nhập. */
-  logout(returnUrl?: string): void {
+  /**
+   * Đăng xuất: xóa token và quay về màn hình đăng nhập.
+   * Đăng xuất chủ động (
+evoke mặc định true) còn báo backend thu hồi refresh token; việc này chạy ngầm,
+   * lỗi mạng cũng không chặn đăng xuất. Khi phiên đã hết hạn thì gọi với revoke=false (token vô hiệu rồi).
+   */
+  logout(returnUrl?: string, revoke = true): void {
+    const refreshToken = this.tokens()?.refreshToken;
+    if (revoke && refreshToken) {
+      this.http
+        .post(
+          `${API_BASE}/auth/logout`,
+          { refreshToken },
+          { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+        )
+        .subscribe({ error: () => undefined });
+    }
     this.storage.clear();
     this.tokens.set(null);
     this.owner.set(null);

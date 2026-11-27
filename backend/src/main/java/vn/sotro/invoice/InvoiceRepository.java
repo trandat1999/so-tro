@@ -1,8 +1,13 @@
 package vn.sotro.invoice;
 
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import vn.sotro.common.OwnerScopedRepository;
 
 public interface InvoiceRepository extends OwnerScopedRepository<Invoice>, JpaSpecificationExecutor<Invoice> {
@@ -12,5 +17,12 @@ public interface InvoiceRepository extends OwnerScopedRepository<Invoice>, JpaSp
 	List<Invoice> findByOwnerIdAndContractIdIn(Long ownerId, Collection<Long> contractIds);
 
 	boolean existsByOwnerIdAndContractId(Long ownerId, Long contractId);
+
+	List<Invoice> findByOwnerIdAndRoomIdIn(Long ownerId, Collection<Long> roomIds);
+
+	/** Khóa dòng hóa đơn trong giao dịch để hai lần thu tiền đồng thời không vượt quá số nợ. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select i from Invoice i where i.id = :id and i.ownerId = :ownerId")
+	Optional<Invoice> lockByIdAndOwnerId(@Param("id") Long id, @Param("ownerId") Long ownerId);
 
 }

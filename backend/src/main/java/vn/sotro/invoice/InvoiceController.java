@@ -1,6 +1,7 @@
 package vn.sotro.invoice;
 
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,6 +16,7 @@ import vn.sotro.invoice.dto.GenerateInvoicesRequest;
 import vn.sotro.invoice.dto.GenerateInvoicesResponse;
 import vn.sotro.invoice.dto.InvoiceDetailResponse;
 import vn.sotro.invoice.dto.InvoiceSummaryResponse;
+import vn.sotro.invoice.dto.RoomDebtResponse;
 
 @RestController
 @RequestMapping("/api/v1/invoices")
@@ -40,6 +42,11 @@ public class InvoiceController {
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "50") int size) {
 		return invoiceService.list(ownerId, propertyId, period, status, PageParams.of(page, size));
+	}
+
+	@GetMapping("/debts")
+	List<RoomDebtResponse> debts(@CurrentOwnerId Long ownerId, @RequestParam Long propertyId) {
+		return invoiceService.debts(ownerId, propertyId);
 	}
 
 	@GetMapping("/{invoiceId}")

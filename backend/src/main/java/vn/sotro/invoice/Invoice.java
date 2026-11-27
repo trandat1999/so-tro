@@ -96,6 +96,12 @@ public class Invoice extends OwnerScopedEntity {
 		return totalAmount.subtract(paidAmount);
 	}
 
+	/** Cập nhật số đã thu theo tổng các lần thanh toán còn hiệu lực, và trạng thái theo đó. */
+	public void applyPaidAmount(BigDecimal paid) {
+		this.paidAmount = paid;
+		this.status = recalculatedStatus();
+	}
+
 	InvoiceStatus recalculatedStatus() {
 		if (paidAmount.signum() == 0) {
 			return InvoiceStatus.UNPAID;

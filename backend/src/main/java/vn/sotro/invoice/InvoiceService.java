@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +35,7 @@ import vn.sotro.invoice.InvoiceCalculator.Input;
 import vn.sotro.invoice.dto.GenerateInvoicesResponse;
 import vn.sotro.invoice.dto.InvoiceDetailResponse;
 import vn.sotro.invoice.dto.InvoiceSummaryResponse;
+import vn.sotro.invoice.dto.RoomDebtResponse;
 import vn.sotro.meter.MeterReading;
 import vn.sotro.meter.MeterReadingRepository;
 import vn.sotro.property.PropertyService;
@@ -198,6 +200,26 @@ public class InvoiceService implements ContractBillingPort {
 						.map(i -> InvoiceSummaryResponse.from(i, roomById.get(i.getRoomId()).getCode()))
 						.toList(),
 				page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+	}
+
+	/** Công nợ theo phòng: tổng số còn thiếu của mọi hóa đơn, sắp theo số nợ giảm dần. Chỉ liệt kê phòng đang nợ. */
+	public List<RoomDebtResponse> debts(Long ownerId, Long propertyId) {
+		properties.requireOwned(ownerId, propertyId);
+		List<Room> roomList = rooms.listAll(ownerId, propertyId);
+		if (roomList.isEmpty()) {
+			return List.of();
+		}
+		Map<Long, Room> roomById = roomList.stream().collect(Collectors.toMap(Room::getId, r -> r));
+		Map<Long, List<Invoice>> unpaidByRoom = invoices.findByOwnerIdAndRoomIdIn(ownerId, roomById.keySet()).stream()
+				.filter(i -> i.outstanding().signum() > 0)
+				.collect(Collectors.groupingBy(Invoice::getRoomId));
+		return unpaidByRoom.entrySet().stream()
+				.map(entry -> new RoomDebtResponse(entry.getKey(), roomById.get(entry.getKey()).getCode(),
+						entry.getValue().stream().map(Invoice::outstanding).reduce(BigDecimal.ZERO, BigDecimal::add),
+						entry.getValue().size()))
+				.sorted(Comparator.comparing(RoomDebtResponse::debt).reversed()
+						.thenComparing(RoomDebtResponse::roomCode))
+				.toList();
 	}
 
 	public InvoiceDetailResponse get(Long ownerId, Long invoiceId) {

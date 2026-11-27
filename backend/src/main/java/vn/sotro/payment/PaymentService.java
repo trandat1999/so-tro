@@ -1,0 +1,82 @@
+package vn.sotro.payment;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.sotro.common.BusinessException;
+import vn.sotro.common.Texts;
+import vn.sotro.invoice.Invoice;
+import vn.sotro.invoice.InvoiceRepository;
+import vn.sotro.payment.dto.PaymentResponse;
+import vn.sotro.payment.dto.RecordPaymentRequest;
+
+/**
+ * Thu tiền và hoàn tác thu tiền. Mọi thay đổi đều khóa hóa đơn trước, rồi tính lại số đã thu từ các lần còn hiệu lực.
+ * Không cho thu vượt số còn nợ: nếu thu dư thì phải báo lỗi rõ ràng.
+ */
+@Service
+@Transactional(readOnly = true)
+public class PaymentService {
+
+	private final PaymentRepository payments;
+	private final InvoiceRepository invoices;
+	private final Clock clock;
+
+	public PaymentService(PaymentRepository payments, InvoiceRepository invoices, Clock clock) {
+		this.payments = payments;
+		this.invoices = invoices;
+		this.clock = clock;
+	}
+
+	public List<PaymentResponse> list(Long ownerId, Long invoiceId) {
+		requireInvoice(ownerId, invoiceId);
+		return payments.findByOwnerIdAndInvoiceIdOrderByPaidAtAscIdAsc(ownerId, invoiceId).stream()
+				.map(PaymentResponse::from)
+				.toList();
+	}
+
+	@Transactional
+	public PaymentResponse record(Long ownerId, Long invoiceId, RecordPaymentRequest request) {
+		Invoice invoice = lockInvoice(ownerId, invoiceId);
+		BigDecimal amount = request.amount();
+		if (amount.signum() <= 0) {
+			throw BusinessException.badRequest("INVALID_AMOUNT", "Số tiền thu phải lớn hơn 0");
+		}
+		if (amount.compareTo(invoice.outstanding()) > 0) {
+			throw BusinessException.conflict("PAYMENT_EXCEEDS_DEBT",
+					"Số tiền vượt quá số còn nợ (" + invoice.outstanding().toPlainString() + "đ)");
+		}
+		Instant paidAt = request.paidAt() != null ? request.paidAt() : Instant.now(clock);
+		Payment payment = payments.save(new Payment(ownerId, invoiceId, amount, request.method(), paidAt,
+				Texts.blankToNull(request.note())));
+		invoice.applyPaidAmount(payments.sumByInvoice(ownerId, invoiceId));
+		return PaymentResponse.from(payment);
+	}
+
+	/** Xóa mềm một lần thu tiền, số nợ của hóa đơn được tính lại. */
+	@Transactional
+	public void delete(Long ownerId, Long paymentId) {
+		Payment payment = payments.findByIdAndOwnerId(paymentId, ownerId)
+				.orElseThrow(() -> BusinessException.notFound("PAYMENT_NOT_FOUND", "Không tìm thấy lần thu tiền"));
+		Invoice invoice = lockInvoice(ownerId, payment.getInvoiceId());
+		payment.softDelete(Instant.now(clock));
+		payments.save(payment);
+		// Truy vấn tổng bên dưới chạy sau khi Hibernate tự flush thay đổi deleted_at.
+		invoice.applyPaidAmount(payments.sumByInvoice(ownerId, invoice.getId()));
+	}
+
+	private Invoice lockInvoice(Long ownerId, Long invoiceId) {
+		return invoices.lockByIdAndOwnerId(invoiceId, ownerId)
+				.orElseThrow(() -> BusinessException.notFound("INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn"));
+	}
+
+	private void requireInvoice(Long ownerId, Long invoiceId) {
+		if (invoices.findByIdAndOwnerId(invoiceId, ownerId).isEmpty()) {
+			throw BusinessException.notFound("INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn");
+		}
+	}
+
+}

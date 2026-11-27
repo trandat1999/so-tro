@@ -29,8 +29,12 @@ class RateLimitConfig implements WebMvcConfigurer {
 	@Override
 	public void addInterceptors(InterceptorRegistry registry) {
 		registry.addInterceptor(new RateLimitInterceptor(limiter, List.of(
-				new Rule("public-invoice", "GET", "/api/v1/public/", true, properties.publicInvoice()))))
-				.addPathPatterns("/api/v1/public/**");
+				new Rule("public-invoice", "GET", "/api/v1/public/", true, properties.publicInvoice()),
+				new Rule("login", "POST", "/api/v1/auth/login", false, properties.login()),
+				new Rule("register", "POST", "/api/v1/auth/register", false, properties.register()),
+				new Rule("refresh", "POST", "/api/v1/auth/refresh", false, properties.refresh()))))
+				.addPathPatterns("/api/v1/public/**", "/api/v1/auth/login", "/api/v1/auth/register",
+						"/api/v1/auth/refresh");
 	}
 
 }

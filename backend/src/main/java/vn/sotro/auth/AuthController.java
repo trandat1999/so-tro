@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.sotro.auth.dto.LoginRequest;
 import vn.sotro.auth.dto.OwnerResponse;
@@ -37,6 +38,13 @@ public class AuthController {
 	@PostMapping("/refresh")
 	TokenResponse refresh(@Valid @RequestBody RefreshRequest request) {
 		return authService.refresh(request.refreshToken());
+	}
+
+	/** Thu hồi refresh token. Không cần access token (refresh token chính là thông tin xác thực). */
+	@PostMapping("/logout")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void logout(@Valid @RequestBody RefreshRequest request) {
+		authService.logout(request.refreshToken());
 	}
 
 	@GetMapping("/me")

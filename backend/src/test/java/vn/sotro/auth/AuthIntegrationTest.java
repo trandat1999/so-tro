@@ -112,9 +112,10 @@ class AuthIntegrationTest extends IntegrationTest {
 				.andExpect(jsonPath("$.refreshToken").isNotEmpty()));
 		assertThat(renewed.get("refreshToken").asString()).isNotEqualTo(oldRefresh);
 
+		// Token đã xoay vòng mà gửi lại bị coi là bị đánh cắp (chi tiết ở AuthHardeningTest).
 		refresh(oldRefresh)
 				.andExpect(status().isUnauthorized())
-				.andExpect(jsonPath("$.code").value("REFRESH_TOKEN_INVALID"));
+				.andExpect(jsonPath("$.code").value("REFRESH_TOKEN_REUSED"));
 	}
 
 	@Test

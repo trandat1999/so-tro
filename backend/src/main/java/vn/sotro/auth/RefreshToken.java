@@ -42,8 +42,16 @@ public class RefreshToken extends BaseEntity {
 		return revokedAt == null && expiresAt.isAfter(now);
 	}
 
+	public boolean isRevoked() {
+		return revokedAt != null;
+	}
+
 	public void revoke(Instant now) {
 		this.revokedAt = now;
+	}
+
+	public Instant getRevokedAt() {
+		return revokedAt;
 	}
 
 	public Long getOwnerId() {

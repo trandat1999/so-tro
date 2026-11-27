@@ -1,3 +1,9 @@
+server:
+  # Để Tomcat (RemoteIpValve) đọc X-Forwarded-For/X-Forwarded-Proto, nhưng CHỈ khi yêu cầu đến từ proxy nội bộ tin cậy
+  # (mặc định 10/8, 172.16/12, 192.168/16, 127/8...; chỉnh bằng server.tomcat.remoteip.internal-proxies).
+  # Nhờ vậy request.getRemoteAddr() là IP khách thật phía sau Nginx, và người ngoài không giả IP được bằng header.
+  forward-headers-strategy: native
+
 spring:
   application:
     name: sotro-backend

@@ -18,7 +18,7 @@ class PaymentApiTest extends IntegrationTest {
 	private static final String DEBTS = "/api/v1/invoices/debts?propertyId={propertyId}";
 
 	/** Một hóa đơn tháng 2/2026 của P101: tổng 3.255.000 đ (tiền phòng, 50 kWh điện, 3 m³ nước, phí rác). */
-	private record Fixture(TestOwner owner, long propertyId, long invoiceId) {
+	private record Fixture(TestOwner owner, long propertyId, long roomId, long electricId, long waterId, long invoiceId) {
 	}
 
 	private Fixture invoiceOf3255000() throws Exception {
@@ -49,7 +49,7 @@ class PaymentApiTest extends IntegrationTest {
 				.andExpect(status().isOk());
 		long invoiceId = read(getAs(owner, "/api/v1/invoices?propertyId={propertyId}&period=2026-02", propertyId))
 				.get("content").get(0).get("id").asLong();
-		return new Fixture(owner, propertyId, invoiceId);
+		return new Fixture(owner, propertyId, roomId, electric, water, invoiceId);
 	}
 
 	private void readingsFor(TestOwner owner, long propertyId, long roomId, String period, long electric, long water,
@@ -143,6 +143,38 @@ class PaymentApiTest extends IntegrationTest {
 
 		pay(f, 3_255_000);
 		getAs(f.owner(), DEBTS, f.propertyId()).andExpect(jsonPath("$", hasSize(0)));
+	}
+
+	@Test
+	void carriedDebtIsCountedOnceAndOldInvoiceStopsTakingPayments() throws Exception {
+		Fixture f = invoiceOf3255000();
+		// Tháng 3 không dùng thêm điện nước: hóa đơn gồm tiền phòng 3.000.000, phí rác 20.000 và nợ tháng 2 3.255.000.
+		readingsFor(f.owner(), f.propertyId(), f.roomId(), "2026-03", f.electricId(), f.waterId(), 150, 13, null, null);
+		postAs(f.owner(), "/api/v1/invoices/generate", body("propertyId", f.propertyId(), "period", "2026-03"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.created").value(1));
+
+		// Công nợ phòng là 6.275.000 (hóa đơn tháng 3 đã gồm nợ tháng 2), không phải cộng cả hai hóa đơn.
+		getAs(f.owner(), DEBTS, f.propertyId())
+				.andExpect(jsonPath("$", hasSize(1)))
+				.andExpect(jsonPath("$[0].debt").value(6_275_000));
+
+		// Hóa đơn tháng 2 đã chuyển nợ: không thu thêm, không lập lại kỳ cũ.
+		postAs(f.owner(), PAYMENTS, body("amount", 1_000_000, "method", "CASH"), f.invoiceId())
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("INVOICE_CARRIED_OVER"));
+		postAs(f.owner(), "/api/v1/invoices/generate", body("propertyId", f.propertyId(), "period", "2026-02"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.created").value(0))
+				.andExpect(jsonPath("$.updated").value(0))
+				.andExpect(jsonPath("$.skippedLaterPeriod", hasSize(1)));
+
+		// Thu ở hóa đơn tháng 3 thì công nợ giảm đúng số đã thu.
+		long marchId = read(getAs(f.owner(), "/api/v1/invoices?propertyId={propertyId}&period=2026-03",
+				f.propertyId())).get("content").get(0).get("id").asLong();
+		postAs(f.owner(), PAYMENTS, body("amount", 1_000_000, "method", "TRANSFER"), marchId)
+				.andExpect(status().isCreated());
+		getAs(f.owner(), DEBTS, f.propertyId()).andExpect(jsonPath("$[0].debt").value(5_275_000));
 	}
 
 	@Test

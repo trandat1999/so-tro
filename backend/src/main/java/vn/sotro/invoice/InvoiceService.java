@@ -92,10 +92,10 @@ public class InvoiceService implements ContractBillingPort {
 		Map<Long, Room> roomById = roomList.stream().collect(Collectors.toMap(Room::getId, r -> r));
 		List<Long> roomIds = roomList.stream().map(Room::getId).toList();
 		List<ServiceItem> serviceList = services.findAllByProperty(ownerId, propertyId);
-		List<Contract> active = roomIds.isEmpty() ? List.of()
+		List<Contract> overlapping = roomIds.isEmpty() ? List.of()
 				: contracts.findByOwnerIdAndRoomIdIn(ownerId, roomIds).stream()
 						.filter(c -> overlaps(c, month)).toList();
-		List<Long> contractIds = active.stream().map(Contract::getId).toList();
+		List<Long> contractIds = overlapping.stream().map(Contract::getId).toList();
 
 		Map<Long, Map<ServiceType, BigDecimal>> consumptionByRoom = consumptionByRoom(ownerId, month, roomIds,
 				serviceList);
@@ -106,6 +106,18 @@ public class InvoiceService implements ContractBillingPort {
 		invoicesByContract.forEach((contractId, list) -> list.stream()
 				.filter(i -> i.getPeriod().equals(month.toString())).findFirst()
 				.ifPresent(i -> currentByContract.put(contractId, i)));
+
+		// Hợp đồng đã có hóa đơn kỳ sau: công nợ đã chuyển sang kỳ đó, không được lập lại kỳ cũ.
+		List<String> skippedLaterPeriod = new ArrayList<>();
+		List<Contract> active = new ArrayList<>();
+		for (Contract contract : overlapping) {
+			if (hasLaterInvoice(invoicesByContract.getOrDefault(contract.getId(), List.of()), month)) {
+				skippedLaterPeriod.add("Phòng " + roomById.get(contract.getRoomId()).getCode()
+						+ ": đã có hóa đơn kỳ sau nên không lập lại kỳ " + month);
+			} else {
+				active.add(contract);
+			}
+		}
 
 		List<Planned> planned = new ArrayList<>();
 		for (Contract contract : active) {
@@ -151,7 +163,7 @@ public class InvoiceService implements ContractBillingPort {
 				updated++;
 			}
 		}
-		return new GenerateInvoicesResponse(created, updated, skippedPaid, meterWarnings);
+		return new GenerateInvoicesResponse(created, updated, skippedPaid, skippedLaterPeriod, meterWarnings);
 	}
 
 	@Override
@@ -202,7 +214,10 @@ public class InvoiceService implements ContractBillingPort {
 				page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
 	}
 
-	/** Công nợ theo phòng: tổng số còn thiếu của mọi hóa đơn, sắp theo số nợ giảm dần. Chỉ liệt kê phòng đang nợ. */
+	/**
+	 * Công nợ theo phòng: số còn thiếu của hóa đơn mới nhất mỗi hợp đồng (đã gồm nợ kỳ trước),
+	 * sắp theo số nợ giảm dần. Chỉ liệt kê phòng đang nợ.
+	 */
 	public List<RoomDebtResponse> debts(Long ownerId, Long propertyId) {
 		properties.requireOwned(ownerId, propertyId);
 		List<Room> roomList = rooms.listAll(ownerId, propertyId);
@@ -210,7 +225,8 @@ public class InvoiceService implements ContractBillingPort {
 			return List.of();
 		}
 		Map<Long, Room> roomById = roomList.stream().collect(Collectors.toMap(Room::getId, r -> r));
-		Map<Long, List<Invoice>> unpaidByRoom = invoices.findByOwnerIdAndRoomIdIn(ownerId, roomById.keySet()).stream()
+		Map<Long, List<Invoice>> unpaidByRoom = latestPerContract(
+				invoices.findByOwnerIdAndRoomIdIn(ownerId, roomById.keySet())).stream()
 				.filter(i -> i.outstanding().signum() > 0)
 				.collect(Collectors.groupingBy(Invoice::getRoomId));
 		return unpaidByRoom.entrySet().stream()
@@ -269,13 +285,10 @@ public class InvoiceService implements ContractBillingPort {
 				}
 			}
 		}
-		BigDecimal otherOutstanding = all.stream()
-				.filter(i -> !i.getPeriod().equals(month.toString()))
-				.map(Invoice::outstanding)
-				.reduce(BigDecimal.ZERO, BigDecimal::add);
+		// Hóa đơn cuối đã mang theo công nợ kỳ trước (dòng DEBT), nên số còn phải thu chỉ là của hóa đơn này.
 		List<String> missing = draft.missingMeters().isEmpty() ? List.of()
 				: List.of(missingMessage(room, draft));
-		return new SettlementFigures(finalTotal, otherOutstanding.add(finalOutstanding), missing);
+		return new SettlementFigures(finalTotal, finalOutstanding, missing);
 	}
 
 	private Draft calculate(Contract contract, YearMonth month, LocalDate endDate, List<ServiceItem> serviceList,
@@ -284,12 +297,20 @@ public class InvoiceService implements ContractBillingPort {
 				endDate, (int) tenantCount, previousDebt, serviceList, consumption));
 	}
 
-	/** Số còn thiếu của các hóa đơn trước kỳ đang xét. */
+	/**
+	 * Công nợ chuyển sang kỳ đang xét: số còn thiếu của hóa đơn gần nhất trước kỳ đó.
+	 * Hóa đơn đó đã mang theo toàn bộ nợ trước nó, nên không cộng thêm các hóa đơn cũ hơn (tránh tính trùng).
+	 */
 	private static BigDecimal previousDebt(Collection<Invoice> contractInvoices, YearMonth month) {
 		return contractInvoices.stream()
 				.filter(i -> YearMonth.parse(i.getPeriod()).isBefore(month))
+				.max(Comparator.comparing(Invoice::getPeriod))
 				.map(Invoice::outstanding)
-				.reduce(BigDecimal.ZERO, BigDecimal::add);
+				.orElse(BigDecimal.ZERO);
+	}
+
+	private static boolean hasLaterInvoice(Collection<Invoice> contractInvoices, YearMonth month) {
+		return contractInvoices.stream().anyMatch(i -> YearMonth.parse(i.getPeriod()).isAfter(month));
 	}
 
 	/** Chỉ số tiêu thụ điện/nước của từng phòng trong kỳ, theo loại dịch vụ. */
@@ -318,6 +339,16 @@ public class InvoiceService implements ContractBillingPort {
 		}
 		return links.findByIdContractIdIn(contractIds).stream()
 				.collect(Collectors.groupingBy(link -> link.getId().contractId(), Collectors.counting()));
+	}
+
+	/** Hóa đơn mới nhất của mỗi hợp đồng. Chỉ các hóa đơn này còn giữ công nợ thật, các kỳ trước đã chuyển đi. */
+	static List<Invoice> latestPerContract(Collection<Invoice> all) {
+		return all.stream()
+				.collect(Collectors.groupingBy(Invoice::getContractId,
+						Collectors.maxBy(Comparator.comparing(Invoice::getPeriod))))
+				.values().stream()
+				.flatMap(Optional::stream)
+				.toList();
 	}
 
 	private static boolean overlaps(Contract contract, YearMonth month) {

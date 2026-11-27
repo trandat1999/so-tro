@@ -41,6 +41,7 @@ public class PaymentService {
 	@Transactional
 	public PaymentResponse record(Long ownerId, Long invoiceId, RecordPaymentRequest request) {
 		Invoice invoice = lockInvoice(ownerId, invoiceId);
+		requireLatestPeriod(ownerId, invoice);
 		BigDecimal amount = request.amount();
 		if (amount.signum() <= 0) {
 			throw BusinessException.badRequest("INVALID_AMOUNT", "Số tiền thu phải lớn hơn 0");
@@ -62,6 +63,7 @@ public class PaymentService {
 		Payment payment = payments.findByIdAndOwnerId(paymentId, ownerId)
 				.orElseThrow(() -> BusinessException.notFound("PAYMENT_NOT_FOUND", "Không tìm thấy lần thu tiền"));
 		Invoice invoice = lockInvoice(ownerId, payment.getInvoiceId());
+		requireLatestPeriod(ownerId, invoice);
 		payment.softDelete(Instant.now(clock));
 		payments.save(payment);
 		// Truy vấn tổng bên dưới chạy sau khi Hibernate tự flush thay đổi deleted_at.
@@ -71,6 +73,18 @@ public class PaymentService {
 	private Invoice lockInvoice(Long ownerId, Long invoiceId) {
 		return invoices.lockByIdAndOwnerId(invoiceId, ownerId)
 				.orElseThrow(() -> BusinessException.notFound("INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn"));
+	}
+
+	/**
+	 * Hóa đơn đã có kỳ sau thì công nợ của nó đã nằm trong hóa đơn kỳ sau. Thu hoặc hủy thu ở đây sẽ làm lệch số nợ đó,
+	 * nên chỉ cho thu ở hóa đơn mới nhất của hợp đồng.
+	 */
+	private void requireLatestPeriod(Long ownerId, Invoice invoice) {
+		if (invoices.existsByOwnerIdAndContractIdAndPeriodGreaterThan(ownerId, invoice.getContractId(),
+				invoice.getPeriod())) {
+			throw BusinessException.conflict("INVOICE_CARRIED_OVER",
+					"Hóa đơn này đã chuyển công nợ sang kỳ sau. Hãy thu tiền trên hóa đơn kỳ sau");
+		}
 	}
 
 	private void requireInvoice(Long ownerId, Long invoiceId) {

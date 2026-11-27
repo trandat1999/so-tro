@@ -18,6 +18,9 @@ public interface InvoiceRepository extends OwnerScopedRepository<Invoice>, JpaSp
 
 	boolean existsByOwnerIdAndContractId(Long ownerId, Long contractId);
 
+	/** Có hóa đơn kỳ sau của cùng hợp đồng: nghĩa là công nợ của hóa đơn này đã chuyển sang kỳ đó. */
+	boolean existsByOwnerIdAndContractIdAndPeriodGreaterThan(Long ownerId, Long contractId, String period);
+
 	List<Invoice> findByOwnerIdAndRoomIdIn(Long ownerId, Collection<Long> roomIds);
 
 	/** Khóa dòng hóa đơn trong giao dịch để hai lần thu tiền đồng thời không vượt quá số nợ. */

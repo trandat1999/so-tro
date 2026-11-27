@@ -1,0 +1,103 @@
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+}
+
+.welcome .panel-empty {
+  margin: 8px 0 16px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.chip {
+  padding: 4px 12px;
+  font-size: 16px;
+  border: 1px solid;
+  border-radius: 16px;
+}
+
+.state {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+}
+
+.retry {
+  margin-top: 16px;
+}
+
+.floor {
+  margin-bottom: 20px;
+}
+
+.floor-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+}
+
+// Màu theo trạng thái; luôn kèm chữ để người khó phân biệt màu vẫn đọc được.
+.status-EMPTY {
+  color: #135200;
+  background: #f6ffed;
+  border-color: #52c41a;
+}
+
+.status-OCCUPIED {
+  color: #003eb3;
+  background: #e6f4ff;
+  border-color: #1677ff;
+}
+
+.status-MAINTENANCE {
+  color: #613400;
+  background: #fff7e6;
+  border-color: #fa8c16;
+}
+
+.room {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 104px;
+  padding: 8px 4px;
+  font-family: inherit;
+  border-width: 2px;
+  border-style: solid;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.room-code {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.room-status {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.room-price {
+  font-size: 15px;
+}

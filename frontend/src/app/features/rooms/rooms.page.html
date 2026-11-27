@@ -1,0 +1,68 @@
+@if (store.current()) {
+  <div class="head">
+    <h2 class="title">Sơ đồ phòng</h2>
+    <button nz-button nzType="primary" nzSize="large" type="button" (click)="addRoom()">
+      <nz-icon nzType="plus" /> Thêm phòng
+    </button>
+  </div>
+
+  <div class="legend">
+    @for (item of legend(); track item.status) {
+      <span class="chip" [class]="'chip status-' + item.status">
+        {{ item.label }}: {{ item.count }}
+      </span>
+    }
+  </div>
+
+  @if (loading() && rooms().length === 0) {
+    <div class="state"><nz-spin nzSize="large" nzTip="Đang tải phòng..." /></div>
+  } @else if (loadFailed()) {
+    <nz-alert nzType="error" nzShowIcon nzMessage="Không tải được danh sách phòng" />
+    <button
+      nz-button
+      nzType="primary"
+      nzSize="large"
+      class="retry"
+      type="button"
+      (click)="reload()"
+    >
+      Thử lại
+    </button>
+  } @else if (floors().length === 0) {
+    <div class="panel">
+      <p class="panel-empty">
+        Cơ sở này chưa có phòng nào. Bấm "Thêm phòng" để tạo phòng đầu tiên.
+      </p>
+    </div>
+  } @else {
+    @for (group of floors(); track group.floor) {
+      <section class="floor">
+        <h3 class="floor-title">Tầng {{ group.floor }}</h3>
+        <div class="grid">
+          @for (room of group.rooms; track room.id) {
+            <button
+              type="button"
+              class="room"
+              [class]="'room status-' + room.status"
+              (click)="editRoom(room)"
+            >
+              <span class="room-code">{{ room.code }}</span>
+              <span class="room-status">{{ statusLabels[room.status] }}</span>
+              @if (room.basePrice !== null) {
+                <span class="room-price">{{ room.basePrice | vnd }}</span>
+              }
+            </button>
+          }
+        </div>
+      </section>
+    }
+  }
+} @else {
+  <div class="panel welcome">
+    <h2 class="title">Chào mừng bạn đến với Sổ Trọ</h2>
+    <p class="panel-empty">Hãy thêm cơ sở (dãy trọ) đầu tiên của bạn để bắt đầu quản lý phòng.</p>
+    <button nz-button nzType="primary" nzSize="large" type="button" (click)="addFirstProperty()">
+      <nz-icon nzType="plus" /> Thêm cơ sở đầu tiên
+    </button>
+  </div>
+}

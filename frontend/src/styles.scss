@@ -16,9 +16,24 @@ a {
   text-decoration: none;
 }
 
-/* Ô nhập số trong form luôn rộng hết dòng. */
-nz-input-number {
+/* Ô nhập số và ô chọn trong form luôn rộng hết dòng; nhãn và chữ trong form đủ lớn để đọc. */
+nz-input-number,
+nz-select {
+  display: block;
   width: 100%;
+}
+
+.ant-input-number,
+.ant-input-number-group-wrapper {
+  width: 100%;
+}
+
+.ant-form-vertical .ant-form-item-label > label {
+  font-size: 16px;
+}
+
+.ant-btn {
+  font-size: 16px;
 }
 
 /* Khối nội dung dạng thẻ trắng dùng chung cho các màn hình (Cài đặt, danh sách...). */

@@ -21,6 +21,8 @@ import vn.sotro.payment.dto.RecordPaymentRequest;
 @Transactional(readOnly = true)
 public class PaymentService {
 
+	private static final String DEPOSIT_NOTE = "Trừ cọc khi trả phòng";
+
 	private final PaymentRepository payments;
 	private final InvoiceRepository invoices;
 	private final Clock clock;
@@ -43,6 +45,10 @@ public class PaymentService {
 		Invoice invoice = lockInvoice(ownerId, invoiceId);
 		requireLatestPeriod(ownerId, invoice);
 		BigDecimal amount = request.amount();
+		if (request.method() == PaymentMethod.DEPOSIT) {
+			throw BusinessException.badRequest("INVALID_METHOD",
+					"Trừ cọc do hệ thống ghi khi kết thúc hợp đồng, không ghi tay được");
+		}
 		if (amount.signum() <= 0) {
 			throw BusinessException.badRequest("INVALID_AMOUNT", "Số tiền thu phải lớn hơn 0");
 		}
@@ -57,11 +63,33 @@ public class PaymentService {
 		return PaymentResponse.from(payment);
 	}
 
+	/**
+	 * Trừ tiền cọc vào hóa đơn cuối khi kết thúc hợp đồng. Gọi từ luồng trả phòng, trong cùng giao dịch.
+	 * Số tiền không được vượt số còn nợ của hóa đơn (đã kiểm tra ở nơi gọi).
+	 */
+	@Transactional
+	public void applyDeposit(Long ownerId, Long invoiceId, BigDecimal amount) {
+		if (amount.signum() <= 0) {
+			return;
+		}
+		Invoice invoice = lockInvoice(ownerId, invoiceId);
+		if (amount.compareTo(invoice.outstanding()) > 0) {
+			throw BusinessException.conflict("PAYMENT_EXCEEDS_DEBT", "Tiền cọc vượt quá số còn nợ của hóa đơn cuối");
+		}
+		payments.save(new Payment(ownerId, invoiceId, amount, PaymentMethod.DEPOSIT, Instant.now(clock),
+				DEPOSIT_NOTE));
+		invoice.applyPaidAmount(payments.sumByInvoice(ownerId, invoiceId));
+	}
+
 	/** Xóa mềm một lần thu tiền, số nợ của hóa đơn được tính lại. */
 	@Transactional
 	public void delete(Long ownerId, Long paymentId) {
 		Payment payment = payments.findByIdAndOwnerId(paymentId, ownerId)
 				.orElseThrow(() -> BusinessException.notFound("PAYMENT_NOT_FOUND", "Không tìm thấy lần thu tiền"));
+		if (payment.getMethod() == PaymentMethod.DEPOSIT) {
+			throw BusinessException.conflict("DEPOSIT_NOT_DELETABLE",
+					"Khoản trừ cọc không xóa được. Hãy kiểm tra lại quyết toán hợp đồng");
+		}
 		Invoice invoice = lockInvoice(ownerId, payment.getInvoiceId());
 		requireLatestPeriod(ownerId, invoice);
 		payment.softDelete(Instant.now(clock));

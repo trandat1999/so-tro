@@ -12,7 +12,7 @@
 - [ ] **Lịch sử thay đổi hợp đồng:** giá thuê, cọc và danh sách khách đổi qua thời gian (hiện chỉ có giá trị hiện tại).
 
 ## Nghiệp vụ (chờ giai đoạn tương ứng)
-- [ ] **Trừ cọc vào hóa đơn cuối khi trả phòng (ưu tiên cao):** quyết toán đã trừ cọc khi tính tiền hoàn lại, nhưng hóa đơn cuối vẫn chưa thu nên công nợ phòng còn hiện số đó. Cần ghi một khoản thu hình thức "trừ cọc". Xem `docs/decisions.md` giai đoạn 7.
+- [x] **Trừ cọc vào hóa đơn cuối khi trả phòng:** đã ghi khoản thu `DEPOSIT` khi kết thúc hợp đồng (xem `docs/decisions.md` mục "Trừ cọc khi trả phòng").
 - [ ] **Quyết toán đầy đủ:** chi phí khác (tiền sửa, đồ mất) hiện chỉ trừ vào tiền hoàn, chưa thành dòng hóa đơn. Xem `docs/decisions.md` mục giai đoạn 4.
 - [x] **Chặn hủy hợp đồng đã có hóa đơn** (đã làm ở giai đoạn 6).
 - [ ] **Hiển thị hóa đơn cũ đã chuyển nợ:** giao diện và trang công khai phải ghi "đã chuyển sang kỳ sau" thay vì "còn nợ" (giai đoạn 7-8).

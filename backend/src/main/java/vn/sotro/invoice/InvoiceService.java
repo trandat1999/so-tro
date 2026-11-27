@@ -269,6 +269,7 @@ public class InvoiceService implements ContractBillingPort {
 
 		BigDecimal finalTotal;
 		BigDecimal finalOutstanding;
+		Long finalInvoiceId = existing.map(Invoice::getId).orElse(null);
 		if (existing.isPresent() && existing.get().getPaidAmount().signum() > 0) {
 			// Đã thu tiền kỳ cuối thì không tính lại, giữ nguyên số đã lập.
 			finalTotal = existing.get().getTotalAmount();
@@ -280,15 +281,15 @@ public class InvoiceService implements ContractBillingPort {
 				if (existing.isPresent()) {
 					existing.get().replaceDraft(draft, dueDate(month, contract));
 				} else {
-					invoices.save(new Invoice(ownerId, contractId, room.getId(), month.toString(),
-							dueDate(month, contract), draft));
+					finalInvoiceId = invoices.save(new Invoice(ownerId, contractId, room.getId(), month.toString(),
+							dueDate(month, contract), draft)).getId();
 				}
 			}
 		}
 		// Hóa đơn cuối đã mang theo công nợ kỳ trước (dòng DEBT), nên số còn phải thu chỉ là của hóa đơn này.
 		List<String> missing = draft.missingMeters().isEmpty() ? List.of()
 				: List.of(missingMessage(room, draft));
-		return new SettlementFigures(finalTotal, finalOutstanding, missing);
+		return new SettlementFigures(finalTotal, finalOutstanding, missing, finalInvoiceId);
 	}
 
 	private Draft calculate(Contract contract, YearMonth month, LocalDate endDate, List<ServiceItem> serviceList,

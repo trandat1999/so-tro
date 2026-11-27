@@ -28,6 +28,7 @@ import vn.sotro.contract.dto.ContractUpdateRequest;
 import vn.sotro.contract.dto.EndContractRequest;
 import vn.sotro.contract.dto.EndContractResponse;
 import vn.sotro.contract.dto.SettlementResponse;
+import vn.sotro.payment.PaymentService;
 import vn.sotro.room.Room;
 import vn.sotro.room.RoomService;
 import vn.sotro.tenant.Tenant;
@@ -46,15 +47,17 @@ public class ContractService {
 	private final RoomService rooms;
 	private final TenantService tenants;
 	private final ContractBillingPort billing;
+	private final PaymentService payments;
 	private final Clock clock;
 
 	public ContractService(ContractRepository contracts, ContractTenantRepository links, RoomService rooms,
-			TenantService tenants, ContractBillingPort billing, Clock clock) {
+			TenantService tenants, ContractBillingPort billing, PaymentService payments, Clock clock) {
 		this.contracts = contracts;
 		this.links = links;
 		this.rooms = rooms;
 		this.tenants = tenants;
 		this.billing = billing;
+		this.payments = payments;
 		this.clock = clock;
 	}
 
@@ -143,6 +146,8 @@ public class ContractService {
 		rooms.vacate(room);
 		SettlementFigures figures = billing.finalizeEnd(ownerId, contractId, request.endDate(),
 				Boolean.TRUE.equals(request.allowMissingMeters()));
+		// Tiền cọc trừ vào hóa đơn cuối trước, phần còn lại (nếu có) mới là tiền hoàn lại.
+		payments.applyDeposit(ownerId, figures.finalInvoiceId(), depositApplied(contract, figures));
 		ContractResponse response = toResponses(ownerId, List.of(contract)).getFirst();
 		return new EndContractResponse(response, settlement(contract, request.endDate(), charges, figures));
 	}
@@ -161,11 +166,17 @@ public class ContractService {
 		contract.softDelete(clock.instant());
 	}
 
+	/** Phần tiền cọc trừ vào hóa đơn cuối: không quá cọc và không quá số còn nợ của hóa đơn. */
+	private static BigDecimal depositApplied(Contract contract, SettlementFigures figures) {
+		return contract.getDeposit().min(figures.outstandingAmount()).max(BigDecimal.ZERO);
+	}
+
 	private SettlementResponse settlement(Contract contract, LocalDate endDate, BigDecimal charges,
 			SettlementFigures figures) {
-		BigDecimal refund = contract.getDeposit().subtract(figures.outstandingAmount()).subtract(charges);
+		BigDecimal applied = depositApplied(contract, figures);
+		BigDecimal refund = contract.getDeposit().subtract(applied).subtract(charges);
 		return new SettlementResponse(endDate, figures.finalInvoiceTotal(), figures.outstandingAmount(),
-				contract.getDeposit(), charges, refund, figures.missingMeters());
+				contract.getDeposit(), applied, charges, refund, figures.missingMeters());
 	}
 
 	private static void requireValidEndDate(Contract contract, LocalDate endDate) {

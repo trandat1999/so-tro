@@ -55,8 +55,12 @@ class InvoiceApiTest extends IntegrationTest {
 	}
 
 	private long startContract(Site site, long roomId, String startDate, String rent) throws Exception {
+		return startContract(site, roomId, startDate, rent, 5_000_000);
+	}
+
+	private long startContract(Site site, long roomId, String startDate, String rent, long deposit) throws Exception {
 		return read(postAs(site.owner(), CONTRACTS, body("roomId", roomId, "startDate", startDate,
-				"rentPrice", rent, "deposit", 5_000_000, "billingDay", 5,
+				"rentPrice", rent, "deposit", deposit, "billingDay", 5,
 				"tenantIds", List.of(site.tenantId()), "representativeTenantId", site.tenantId()))
 				.andExpect(status().isCreated())).get("id").asLong();
 	}
@@ -241,6 +245,74 @@ class InvoiceApiTest extends IntegrationTest {
 				.andExpect(jsonPath("$.status").value("ACTIVE"));
 		getAs(site.owner(), "/api/v1/properties/{propertyId}/rooms/{roomId}", site.propertyId(), site.roomId())
 				.andExpect(jsonPath("$.status").value("OCCUPIED"));
+	}
+
+	@Test
+	void depositCoversFinalInvoiceAndRoomHasNoDebt() throws Exception {
+		Site site = newSite();
+		long contractId = startContract(site, site.roomId(), "2026-01-01", "3000000");
+		firstReadings(site, site.roomId(), "2026-01");
+		readings(site, site.roomId(), "2026-02", 150, 13, null, null).andExpect(status().isOk());
+
+		// Cọc 5.000.000 trừ 1.755.000 vào hóa đơn cuối, còn lại 3.245.000 hoàn khách.
+		postAs(site.owner(), END, body("endDate", "2026-02-14", "otherCharges", 0), contractId)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.settlement.depositApplied").value(1_755_000))
+				.andExpect(jsonPath("$.settlement.refundAmount").value(3_245_000));
+
+		long invoiceId = invoiceFor(site, "2026-02").get("id").asLong();
+		getAs(site.owner(), INVOICE, invoiceId).andExpect(jsonPath("$.status").value("PAID"));
+		getAs(site.owner(), "/api/v1/invoices/{invoiceId}/payments", invoiceId)
+				.andExpect(jsonPath("$[0].method").value("DEPOSIT"))
+				.andExpect(jsonPath("$[0].amount").value(1_755_000));
+		getAs(site.owner(), "/api/v1/invoices/debts?propertyId={propertyId}", site.propertyId())
+				.andExpect(jsonPath("$", hasSize(0)));
+	}
+
+	@Test
+	void depositSmallerThanFinalInvoiceLeavesRemainderAsDebt() throws Exception {
+		Site site = newSite();
+		long contractId = startContract(site, site.roomId(), "2026-01-01", "3000000", 1_000_000);
+		firstReadings(site, site.roomId(), "2026-01");
+		readings(site, site.roomId(), "2026-02", 150, 13, null, null).andExpect(status().isOk());
+
+		// Cọc 1.000.000 không đủ: trừ hết vào hóa đơn cuối, phần còn lại 755.000 nằm thành công nợ phòng.
+		postAs(site.owner(), END, body("endDate", "2026-02-14", "otherCharges", 0), contractId)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.settlement.depositApplied").value(1_000_000))
+				// outstandingAmount là số phải thu của hóa đơn cuối trước khi trừ cọc.
+				.andExpect(jsonPath("$.settlement.outstandingAmount").value(1_755_000))
+				.andExpect(jsonPath("$.settlement.refundAmount").value(0));
+
+		long invoiceId = invoiceFor(site, "2026-02").get("id").asLong();
+		getAs(site.owner(), INVOICE, invoiceId)
+				.andExpect(jsonPath("$.status").value("PARTIAL"))
+				.andExpect(jsonPath("$.paidAmount").value(1_000_000));
+		getAs(site.owner(), "/api/v1/invoices/debts?propertyId={propertyId}", site.propertyId())
+				.andExpect(jsonPath("$[0].debt").value(755_000));
+	}
+
+	@Test
+	void depositCannotBeRecordedOrDeletedByHand() throws Exception {
+		Site site = newSite();
+		long contractId = startContract(site, site.roomId(), "2026-01-01", "3000000");
+		firstReadings(site, site.roomId(), "2026-01");
+		readings(site, site.roomId(), "2026-02", 150, 13, null, null).andExpect(status().isOk());
+		generate(site, "2026-02", false);
+		long invoiceId = invoiceFor(site, "2026-02").get("id").asLong();
+
+		postAs(site.owner(), "/api/v1/invoices/{invoiceId}/payments", body("amount", 1_000, "method", "DEPOSIT"),
+				invoiceId)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_METHOD"));
+
+		postAs(site.owner(), END, body("endDate", "2026-02-14", "otherCharges", 0), contractId)
+				.andExpect(status().isOk());
+		long depositId = read(getAs(site.owner(), "/api/v1/invoices/{invoiceId}/payments", invoiceId))
+				.get(0).get("id").asLong();
+		deleteAs(site.owner(), "/api/v1/payments/{paymentId}", depositId)
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("DEPOSIT_NOT_DELETABLE"));
 	}
 
 	@Test

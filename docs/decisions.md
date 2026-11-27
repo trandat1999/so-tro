@@ -230,5 +230,13 @@ Ghi lại các quyết định nghiệp vụ và kỹ thuật, theo quy ước t
 ### Quyền truy cập
 - Thu, xem và hủy thu đều kiểm tra hóa đơn thuộc chủ đang đăng nhập. Chủ khác nhận 404.
 
+### Trừ cọc khi trả phòng
+- **Vấn đề đã sửa:** trước đây quyết toán trừ cọc khi tính tiền hoàn lại, nhưng hóa đơn cuối vẫn chưa thu, nên công nợ phòng còn hiện số đó (tính trùng).
+- **Cách làm:** khi kết thúc hợp đồng, phần cọc trừ vào hóa đơn cuối = `min(tiền cọc, số phải thu của hóa đơn cuối)`. Phần này được ghi thành một khoản thu hình thức `DEPOSIT` ("Trừ cọc khi trả phòng") trên hóa đơn cuối, trong cùng giao dịch kết thúc.
+- **Tiền hoàn lại** = tiền cọc - phần đã trừ vào hóa đơn - chi phí khác. Âm nghĩa là khách còn phải trả thêm.
+- **Cọc không đủ:** phần hóa đơn còn lại vẫn là công nợ phòng (thu như bình thường). Tiền hoàn lại lúc này bằng 0 trừ chi phí khác. Tổng tiền khách phải trả không bị tính trùng.
+- **Quy tắc đi kèm:** người dùng không ghi tay được `DEPOSIT` (400 `INVALID_METHOD`), không xóa được khoản trừ cọc (409 `DEPOSIT_NOT_DELETABLE`). Migration `V11` thêm giá trị `DEPOSIT` vào ràng buộc.
+- **Ý nghĩa các trường quyết toán:** `outstandingAmount` là số phải thu của hóa đơn cuối trước khi trừ cọc. `depositApplied` là phần cọc đã trừ. Số còn nợ thật sau cọc đọc ở công nợ phòng.
+
 ### Chưa làm (ghi vào `docs/backlog.md`)
-- **Trừ cọc vào hóa đơn cuối khi trả phòng (cần làm tiếp):** hiện quyết toán đã trừ cọc khi tính tiền hoàn lại, nhưng hóa đơn cuối vẫn để ở trạng thái chưa thu, nên công nợ phòng vẫn hiện số đó. Cần ghi một khoản thu hình thức "trừ cọc" để hai bên khớp nhau.
+- Giao diện hiển thị khoản "trừ cọc" và khoản nợ còn lại khi cọc không đủ (làm cùng giao diện giai đoạn 7).

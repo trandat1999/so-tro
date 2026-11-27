@@ -35,3 +35,11 @@ app:
     secret: ${JWT_SECRET:dev-only-secret-change-me-before-deploy-32b}
     access-token-ttl: 15m
     refresh-token-ttl: 30d
+
+  # Giới hạn số yêu cầu theo địa chỉ IP trong mỗi cửa sổ (mặc định 1 phút). Vượt mức thì trả 429 RATE_LIMITED.
+  rate-limit:
+    window: ${RATE_LIMIT_WINDOW:1m}
+    public-invoice: ${RATE_LIMIT_PUBLIC_INVOICE:60}
+    login: ${RATE_LIMIT_LOGIN:10}
+    register: ${RATE_LIMIT_REGISTER:5}
+    refresh: ${RATE_LIMIT_REFRESH:30}

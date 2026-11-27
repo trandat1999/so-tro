@@ -24,6 +24,12 @@ public interface InvoiceRepository extends OwnerScopedRepository<Invoice>, JpaSp
 
 	List<Invoice> findByOwnerIdAndRoomIdIn(Long ownerId, Collection<Long> roomIds);
 
+	/**
+	 * Tra hóa đơn theo mã công khai. KHÔNG lọc theo chủ trọ: quyền truy cập là biết token ngẫu nhiên.
+	 * Chỉ dùng cho trang hóa đơn công khai (PublicInvoiceService).
+	 */
+	Optional<Invoice> findByPublicToken(String publicToken);
+
 	/** Tổng tiền đã lập và đã thu của các hóa đơn (chưa xóa) trong một kỳ, của các phòng đã cho. */
 	@Query("select sum(i.totalAmount) as billed, sum(i.paidAmount) as paid from Invoice i "
 			+ "where i.ownerId = :ownerId and i.period = :period and i.roomId in :roomIds")

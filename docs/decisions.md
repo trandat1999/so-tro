@@ -250,3 +250,40 @@ Ghi lại các quyết định nghiệp vụ và kỹ thuật, theo quy ước t
 - **Khoản trừ cọc (DEPOSIT):** do hệ thống ghi khi trả phòng, giao diện hiển thị "Trừ cọc khi trả phòng" và không có nút xóa.
 - **Chốt số điện nước:** Enter chuyển sang ô kế tiếp. Lỗi cứng (chỉ số giảm, không đánh dấu thay đồng hồ) hiện ngay tại dòng. Cảnh báo bất thường mở hộp xác nhận rồi gửi lại với confirmWarnings.
 - **Trang công nợ /cong-no:** danh sách phòng nợ, nợ nhiều nhất trước, có tổng. Mỗi dòng dẫn tới hóa đơn cần thu.
+
+## Giai đoạn 8-9 và bảo mật (backend)
+
+### Lọc hóa đơn và cờ chuyển nợ
+- `GET /invoices` thêm `openOnly=true` (chỉ UNPAID hoặc PARTIAL, kết hợp AND với `status` nếu có) và `roomId` (phòng phải thuộc chủ trọ và nằm trong `propertyId`, nếu không 404 `ROOM_NOT_FOUND`).
+- `carriedOver`/`carriedToPeriod` tính bằng một truy vấn (`min(period)` lớn hơn kỳ hiện tại của cùng hợp đồng), không tính ở controller. Có trong chi tiết hóa đơn của chủ trọ và trang công khai.
+- Hóa đơn bật `@SQLRestriction("deleted_at IS NULL")` như hợp đồng và thanh toán, để hóa đơn xóa mềm biến mất khỏi mọi truy vấn (danh sách, công nợ, dashboard, trang công khai).
+
+### Ngày dự kiến hết hạn hợp đồng
+- Cột mới `contract.planned_end_date` (nullable, migration V12, có ràng buộc `>= start_date`). Không dùng lại `end_date`: `end_date` là ngày trả phòng thực tế do thao tác kết thúc hợp đồng đặt và dùng để tính tiền.
+- Nhập khi tạo hoặc sửa hợp đồng đang hiệu lực (gửi `null` để xóa). Nhỏ hơn `startDate` thì 400 `INVALID_PLANNED_END_DATE`.
+
+### Dashboard
+- Một endpoint `GET /dashboard/summary?propertyId=&period=` theo từng cơ sở. Kỳ mặc định là tháng hiện tại (Asia/Ho_Chi_Minh).
+- `billedTotal`, `paidTotal`, `outstandingTotal` là tổng trên các hóa đơn của kỳ (không tính xóa mềm). Vì hóa đơn kỳ sau đã mang dòng `DEBT` của kỳ trước, `billedTotal` của một kỳ có thể gồm nợ cũ. `outstandingTotal` = `billedTotal` - `paidTotal` của kỳ đó, khác với tổng công nợ thật trong `debtRooms`.
+- `debtRooms` gọi thẳng `InvoiceService.debts` (hóa đơn mới nhất mỗi hợp đồng), không có bản sao logic.
+- Hợp đồng sắp hết hạn: `ACTIVE` và `plannedEndDate` từ hôm nay đến hôm nay + 30 ngày, tính cả hai đầu (theo ngày Việt Nam), sắp theo ngày tăng dần. Hợp đồng không nhập ngày dự kiến thì không xuất hiện.
+
+### Xuất danh sách tạm trú
+- `GET /tenants/export?propertyId=&delimiter=`: mọi khách (không chỉ người đại diện) thuộc hợp đồng `ACTIVE` của cơ sở. Dấu phân cách mặc định `;`, chỉ nhận `;` hoặc `,` (400 `INVALID_DELIMITER`).
+- CSV UTF-8 có BOM, xuống dòng CRLF, ngày dạng `dd/MM/yyyy`. Số CCCD và số điện thoại xuất đầy đủ vì là dữ liệu của chính chủ trọ; không ghi vào log. Phản hồi `Cache-Control: no-store`.
+- Chống chèn công thức: ô bắt đầu bằng `=`, `+`, `-`, `@` được thêm dấu nháy đơn đứng đầu. Hệ quả: số điện thoại ghi dạng `+84...` sẽ có dấu `'` đứng đầu.
+- **Hạn chế đã biết:** Excel mở thẳng file CSV sẽ bỏ số 0 đầu của số điện thoại và CCCD (ví dụ `0912345678` thành `912345678`). Cách tránh hiện tại: dùng "Data > From Text/CSV" và đặt cột là Text. Có thể xử lý sau bằng cách xuất `.xlsx` (cần thêm thư viện, chưa làm).
+
+### Trang hóa đơn công khai và VietQR
+- `GET /public/invoices/{token}` cho phép ẩn danh (chỉ phương thức GET). Quyền truy cập là biết `public_token` (192 bit ngẫu nhiên). Đây là chỗ duy nhất đọc dữ liệu không lọc theo `owner_id` từ JWT; phòng, cơ sở, thanh toán được tra theo chủ của chính hóa đơn đó.
+- Không trả: tên, số điện thoại, CCCD của khách, số điện thoại chủ trọ, ghi chú thanh toán, mọi id nội bộ. Test kiểm tra đúng tập tên trường.
+- Hóa đơn đã chuyển nợ (`carriedOver`) vẫn hiện `outstandingAmount` của chính hóa đơn đó nhưng `qrImageUrl` là null: tiền phải thu ở hóa đơn kỳ sau.
+- Phản hồi có `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` vì URL chứa token bí mật.
+- **VietQR:** dùng Quick Link `https://img.vietqr.io/image/<BIN>-<SỐ TÀI KHOẢN>-compact2.png?amount=&addInfo=&accountName=` (không cần đăng ký). Số tiền là số còn phải thu. Chỉ tạo QR khi còn nợ, hóa đơn chưa chuyển nợ, cơ sở có tên ngân hàng và số tài khoản (chữ và số), và nhận ra được ngân hàng.
+- **Đổi tên ngân hàng sang BIN:** `property.bank_name` là chữ gõ tay nên dùng bảng alias trong `VietQrBanks` (bỏ dấu, chữ thường, khớp theo cụm từ nguyên vẹn, alias dài nhất thắng, hòa giữa các BIN khác nhau thì bỏ). Mã BIN đối chiếu với `https://api.vietqr.io/v2/banks` ngày 27/11/2026. Không nhận ra thì `qrImageUrl` là null, trang vẫn hiện số tài khoản và nội dung chuyển khoản. **Backlog:** nên thêm ô chọn ngân hàng từ danh sách thay vì gõ tay.
+- **Nội dung chuyển khoản:** `TIEN TRO {MÃ PHÒNG} T{MM} {YYYY}`, chữ in hoa không dấu, chỉ A-Z, 0-9 và khoảng trắng đơn, tối đa 50 ký tự (cắt mã phòng nếu quá dài, giữ nguyên kỳ).
+
+### Rate limit
+- Bộ đếm cửa sổ cố định trong bộ nhớ (một VPS, một tiến trình), khóa theo `nhóm + IP`, có dọn các cửa sổ cũ. Không dùng Redis và không thêm thư viện: một người dùng, một VPS nhỏ. Hết giờ thì chạy lại là về 0, chấp nhận được ở MVP.
+- Vượt giới hạn: HTTP 429, mã `RATE_LIMITED`, kèm header `Retry-After`. Mức mặc định theo IP mỗi phút: trang công khai 60. Cấu hình bằng `app.rate-limit.*`.
+- Test dùng chung một IP và đăng ký rất nhiều chủ trọ nên `IntegrationTest` nâng mọi giới hạn lên 100000; test rate limit hạ xuống bằng `@TestPropertySource` riêng (context riêng).

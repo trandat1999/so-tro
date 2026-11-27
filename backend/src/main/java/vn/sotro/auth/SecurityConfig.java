@@ -45,6 +45,8 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(HttpMethod.POST,
 								"/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh").permitAll()
+						// Trang hóa đơn công khai cho khách thuê: chỉ đọc, có rate limit, quyền là biết token.
+						.requestMatchers(HttpMethod.GET, "/api/v1/public/**").permitAll()
 						.requestMatchers("/error").permitAll()
 						.anyRequest().authenticated())
 				.oauth2ResourceServer(oauth2 -> oauth2

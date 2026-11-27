@@ -14,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -29,6 +30,13 @@ import vn.sotro.TestcontainersConfiguration;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
+// Mọi test gọi API từ cùng một địa chỉ IP (127.0.0.1) và đăng ký rất nhiều chủ trọ, nên nâng giới hạn tốc độ lên rất cao.
+// Test riêng về rate limit hạ giới hạn xuống bằng @TestPropertySource của chính nó.
+@TestPropertySource(properties = {
+		"app.rate-limit.public-invoice=100000",
+		"app.rate-limit.login=100000",
+		"app.rate-limit.register=100000",
+		"app.rate-limit.refresh=100000"})
 public abstract class IntegrationTest {
 
 	protected static final String PASSWORD = "matkhau-manh-123";

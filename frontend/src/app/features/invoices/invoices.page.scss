@@ -1,0 +1,142 @@
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+}
+
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+
+.generate {
+  width: 100%;
+}
+
+.state {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+}
+
+.retry {
+  margin-top: 16px;
+}
+
+.dim {
+  opacity: 0.6;
+}
+
+.pager {
+  display: flex;
+  justify-content: center;
+}
+
+.result {
+  border: 1px solid;
+
+  &.result-success {
+    background: #f6ffed;
+    border-color: #52c41a;
+  }
+
+  &.result-warning {
+    background: #fff7e6;
+    border-color: #fa8c16;
+  }
+}
+
+.result-title {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+
+.result-text {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+
+.result-list {
+  margin: 0 0 8px;
+  padding-left: 22px;
+  font-size: 16px;
+}
+
+.result-section.warn .result-text {
+  color: #ad4e00;
+  font-weight: 600;
+}
+
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.invoice {
+  display: block;
+  padding: 12px;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #f0f0f0;
+  border-radius: 12px;
+
+  &:hover {
+    border-color: #1677ff;
+  }
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.room {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.meta {
+  margin: 2px 0 8px;
+  font-size: 16px;
+  color: #595959;
+}
+
+.amounts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+
+  span {
+    display: block;
+    font-size: 14px;
+    color: #595959;
+  }
+
+  strong {
+    font-size: 17px;
+  }
+
+  .owe strong {
+    color: #cf1322;
+  }
+}

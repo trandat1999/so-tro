@@ -43,6 +43,16 @@ export const routes: Routes = [
         loadComponent: () => import('./features/meters/meters.page').then((m) => m.MetersPage),
       },
       {
+        path: 'hoa-don',
+        loadComponent: () =>
+          import('./features/invoices/invoices.page').then((m) => m.InvoicesPage),
+      },
+      {
+        path: 'hoa-don/:id',
+        loadComponent: () =>
+          import('./features/invoices/invoice-detail.page').then((m) => m.InvoiceDetailPage),
+      },
+      {
         path: 'khach-thue',
         loadComponent: () => import('./features/tenants/tenants.page').then((m) => m.TenantsPage),
       },

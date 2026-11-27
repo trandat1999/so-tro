@@ -1,0 +1,159 @@
+<div class="head">
+  <h2 class="title">Hóa đơn</h2>
+</div>
+
+@if (store.current()) {
+  <div class="panel toolbar">
+    <app-period-picker [period]="period()" (periodChange)="changePeriod($event)" />
+    <nz-select
+      class="status-filter"
+      nzSize="large"
+      aria-label="Lọc theo trạng thái"
+      [ngModel]="status()"
+      (ngModelChange)="changeStatus($event)"
+    >
+      @for (filter of statusFilters; track filter.value) {
+        <nz-option [nzValue]="filter.value" [nzLabel]="filter.label" />
+      }
+    </nz-select>
+    <button
+      nz-button
+      nzType="primary"
+      nzSize="large"
+      class="generate"
+      type="button"
+      [nzLoading]="generating()"
+      (click)="generate()"
+    >
+      <nz-icon nzType="file-text" /> {{ generateLabel() }}
+    </button>
+  </div>
+
+  @if (missing(); as missingInfo) {
+    <section class="panel result result-warning" role="alert">
+      <h3 class="result-title">Còn phòng chưa chốt số điện nước</h3>
+      <p class="result-text">{{ missingInfo.message }}</p>
+      <ul class="result-list">
+        @for (room of missingInfo.rooms; track room) {
+          <li>{{ room }}</li>
+        }
+      </ul>
+      <div class="result-actions">
+        <a
+          nz-button
+          nzType="primary"
+          nzSize="large"
+          [routerLink]="metersPath"
+          [queryParams]="{ period: period(), propertyId: store.currentId() }"
+        >
+          Chốt chỉ số trước
+        </a>
+        <button
+          nz-button
+          nzSize="large"
+          type="button"
+          [nzLoading]="generating()"
+          (click)="generateWithoutMeters()"
+        >
+          Tạo tạm không có dòng điện nước
+        </button>
+        <button nz-button nzSize="large" type="button" (click)="dismissResult()">Đóng</button>
+      </div>
+    </section>
+  }
+
+  @if (summary(); as result) {
+    <section class="panel result result-success" role="status">
+      <h3 class="result-title">Kết quả tạo hóa đơn</h3>
+      @for (line of result.headline; track line) {
+        <p class="result-text">{{ line }}</p>
+      }
+      @for (section of result.sections; track section.title) {
+        <div class="result-section" [class.warn]="section.tone === 'warning'">
+          <p class="result-text">{{ section.title }}</p>
+          <ul class="result-list">
+            @for (item of section.items; track item) {
+              <li>{{ item }}</li>
+            }
+          </ul>
+        </div>
+      }
+      <div class="result-actions">
+        <button nz-button nzSize="large" type="button" (click)="dismissResult()">Đóng</button>
+      </div>
+    </section>
+  }
+
+  @if (loadFailed()) {
+    <nz-alert nzType="error" nzShowIcon nzMessage="Không tải được danh sách hóa đơn" />
+    <button
+      nz-button
+      nzType="primary"
+      nzSize="large"
+      class="retry"
+      type="button"
+      (click)="reload()"
+    >
+      Thử lại
+    </button>
+  } @else if (loading() && invoices().length === 0) {
+    <div class="state"><nz-spin nzSize="large" nzTip="Đang tải hóa đơn..." /></div>
+  } @else {
+    <div class="list" [class.dim]="loading()">
+      @for (invoice of invoices(); track invoice.id) {
+        <a class="invoice" [routerLink]="detailPath(invoice.id)">
+          <div class="top">
+            <span class="room">Phòng {{ invoice.roomCode }}</span>
+            <nz-tag [nzColor]="statusColors[invoice.status]">{{
+              statusLabels[invoice.status]
+            }}</nz-tag>
+          </div>
+          <div class="meta">
+            {{ formatPeriod(invoice.period) }}
+            @if (invoice.dueDate) {
+              · Hạn thanh toán {{ invoice.dueDate | displayDate }}
+            }
+          </div>
+          <div class="amounts">
+            <div>
+              <span>Tổng tiền</span><strong>{{ invoice.totalAmount | vnd }}</strong>
+            </div>
+            <div>
+              <span>Đã thu</span><strong>{{ invoice.paidAmount | vnd }}</strong>
+            </div>
+            <div [class.owe]="invoice.outstanding > 0">
+              <span>Còn nợ</span><strong>{{ invoice.outstanding | vnd }}</strong>
+            </div>
+          </div>
+        </a>
+      } @empty {
+        <div class="panel">
+          <p class="panel-empty">
+            @if (status() === 'ALL') {
+              Chưa có hóa đơn nào trong {{ formatPeriod(period()).toLowerCase() }}. Hãy chốt số điện
+              nước rồi bấm "{{ generateLabel() }}".
+            } @else {
+              Không có hóa đơn nào ở trạng thái này trong
+              {{ formatPeriod(period()).toLowerCase() }}.
+            }
+          </p>
+        </div>
+      }
+    </div>
+
+    @if (total() > pageSize) {
+      <nz-pagination
+        class="pager"
+        nzSimple
+        [nzPageIndex]="pageIndex()"
+        [nzPageSize]="pageSize"
+        [nzTotal]="total()"
+        (nzPageIndexChange)="changePage($event)"
+      />
+    }
+  }
+} @else {
+  <div class="panel">
+    <p class="panel-empty">Hãy thêm cơ sở (dãy trọ) ở màn hình "Phòng" trước khi lập hóa đơn.</p>
+  </div>
+}

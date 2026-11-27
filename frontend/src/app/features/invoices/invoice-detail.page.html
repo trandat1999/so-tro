@@ -1,0 +1,66 @@
+<a
+  class="back"
+  [routerLink]="invoicesPath"
+  [queryParams]="invoice() ? { period: invoice()!.period } : {}"
+>
+  <nz-icon nzType="arrow-left" /> Danh sách hóa đơn
+</a>
+
+@if (loading() && !invoice()) {
+  <div class="center"><nz-spin nzSize="large" nzTip="Đang tải..." /></div>
+} @else if (loadFailed() && !invoice()) {
+  <nz-alert nzType="error" nzShowIcon nzMessage="Không tải được hóa đơn" />
+  <button nz-button nzType="primary" nzSize="large" class="retry" type="button" (click)="reload()">
+    Thử lại
+  </button>
+} @else if (invoice(); as inv) {
+  <section class="panel" [class.dim]="loading()">
+    <div class="panel-head">
+      <h2 class="panel-title">Phòng {{ inv.roomCode }} · {{ formatPeriod(inv.period) }}</h2>
+      <nz-tag [nzColor]="statusColors[inv.status]">{{ statusLabels[inv.status] }}</nz-tag>
+    </div>
+    <div class="kv">
+      <span>Kỳ tính tiền</span><strong>{{ formatPeriod(inv.period) }}</strong>
+    </div>
+    @if (inv.billedTo) {
+      <div class="kv">
+        <span>Tính đến ngày</span><strong>{{ inv.billedTo | displayDate }}</strong>
+      </div>
+    }
+    @if (inv.dueDate) {
+      <div class="kv">
+        <span>Hạn thanh toán</span><strong>{{ inv.dueDate | displayDate }}</strong>
+      </div>
+    }
+  </section>
+
+  <section class="panel" [class.dim]="loading()">
+    <h2 class="panel-title">Các khoản phải trả</h2>
+    @for (line of inv.lines; track $index) {
+      <div class="line" [class.debt]="line.type === 'DEBT'">
+        <div class="line-body">
+          <div class="line-type">{{ lineTypeLabel(line) }}</div>
+          <div class="line-desc">{{ line.description }}</div>
+          @if (lineMath(line); as math) {
+            <div class="line-desc">{{ math }}</div>
+          }
+        </div>
+        <strong class="line-amount">{{ line.amount | vnd }}</strong>
+      </div>
+    } @empty {
+      <p class="panel-empty">Hóa đơn chưa có khoản nào.</p>
+    }
+
+    <div class="totals">
+      <div class="total-row">
+        <span>Tổng tiền</span><strong>{{ inv.totalAmount | vnd }}</strong>
+      </div>
+      <div class="total-row">
+        <span>Đã thu</span><strong>{{ inv.paidAmount | vnd }}</strong>
+      </div>
+      <div class="total-row owe" [class.paid]="inv.outstanding <= 0">
+        <span>Còn nợ</span><strong>{{ inv.outstanding | vnd }}</strong>
+      </div>
+    </div>
+  </section>
+}

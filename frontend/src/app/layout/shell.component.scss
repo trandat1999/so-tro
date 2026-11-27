@@ -61,6 +61,7 @@
 
 .shell-nav-item {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -76,6 +77,13 @@
   &.active {
     color: #1677ff;
     font-weight: 600;
+  }
+}
+
+// Năm mục menu: màn hình hẹp giảm chữ một chút để "Khách thuê" không bị cắt.
+@media (max-width: 420px) {
+  .shell-nav-item {
+    font-size: 14px;
   }
 }
 

@@ -38,6 +38,6 @@ describe('ShellComponent', () => {
     expect(el.querySelector('h1')?.textContent).toContain('Sổ Trọ');
     expect(el.querySelector('button[aria-label="Đăng xuất"]')).not.toBeNull();
     const menu = [...el.querySelectorAll('.shell-nav-item')].map((e) => e.textContent?.trim());
-    expect(menu).toEqual(['Phòng', 'Chốt số', 'Khách thuê', 'Cài đặt']);
+    expect(menu).toEqual(['Phòng', 'Chốt số', 'Hóa đơn', 'Khách thuê', 'Cài đặt']);
   });
 });

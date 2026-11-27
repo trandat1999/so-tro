@@ -1,0 +1,99 @@
+.back {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+
+.center {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+}
+
+.retry {
+  margin-top: 16px;
+}
+
+.dim {
+  opacity: 0.6;
+}
+
+.panel-head {
+  flex-wrap: wrap;
+}
+
+.kv {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 8px 0;
+  font-size: 17px;
+  border-top: 1px solid #f0f0f0;
+
+  span {
+    color: #595959;
+  }
+
+  strong {
+    text-align: right;
+  }
+}
+
+.line {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid #f0f0f0;
+
+  &.debt {
+    background: #fff7e6;
+    margin: 0 -8px;
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+}
+
+.line-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.line-type {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.line-desc {
+  font-size: 16px;
+  color: #595959;
+}
+
+.line-amount {
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.totals {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 2px solid #d9d9d9;
+}
+
+.total-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  font-size: 18px;
+
+  &.owe strong {
+    font-size: 22px;
+    color: #cf1322;
+  }
+
+  &.owe.paid strong {
+    color: #389e0d;
+  }
+}

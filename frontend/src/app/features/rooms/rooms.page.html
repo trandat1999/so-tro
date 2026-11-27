@@ -17,6 +17,15 @@
     }
   </div>
 
+  @if (debtsFailed() && !loadFailed()) {
+    <nz-alert
+      class="debts-warning"
+      nzType="warning"
+      nzShowIcon
+      nzMessage="Chưa tải được công nợ, nên sơ đồ có thể chưa hiện phòng đang nợ."
+    />
+  }
+
   @if (loading() && rooms().length === 0) {
     <div class="state"><nz-spin nzSize="large" nzTip="Đang tải phòng..." /></div>
   } @else if (loadFailed()) {
@@ -43,22 +52,42 @@
         <h3 class="floor-title">Tầng {{ group.floor }}</h3>
         <div class="grid">
           @for (room of group.rooms; track room.id) {
-            <button
-              type="button"
-              class="room"
-              [class]="'room status-' + room.status"
-              [class.in-debt]="debtMap().has(room.id)"
-              (click)="openRoom(room)"
-            >
-              <span class="room-code">{{ room.code }}</span>
-              <span class="room-status">{{ statusLabels[room.status] }}</span>
-              @if (room.basePrice !== null) {
-                <span class="room-price">{{ room.basePrice | vnd }}</span>
+            <div class="cell">
+              <button
+                type="button"
+                class="room"
+                [class]="'room status-' + room.status"
+                [class.in-debt]="debtMap().has(room.id)"
+                (click)="openRoom(room)"
+              >
+                <span class="room-code">{{ room.code }}</span>
+                <span class="room-status">{{ statusLabels[room.status] }}</span>
+                @if (room.basePrice !== null) {
+                  <span class="room-price">{{ room.basePrice | vnd }}</span>
+                }
+                @if (debtMap().get(room.id); as debt) {
+                  <span class="room-debt">
+                    <span class="debt-label">Nợ</span>
+                    <span class="debt-amount">{{ debt.debt | vnd }}</span>
+                  </span>
+                }
+              </button>
+              @if (debtMap().has(room.id)) {
+                <button
+                  nz-button
+                  nzType="primary"
+                  nzDanger
+                  class="collect"
+                  type="button"
+                  [nzLoading]="collectingRoomId() === room.id"
+                  [disabled]="collectingRoomId() !== null"
+                  [attr.aria-label]="'Thu tiền phòng ' + room.code"
+                  (click)="collect(room)"
+                >
+                  Thu tiền
+                </button>
               }
-              @if (debtMap().get(room.id); as debt) {
-                <span class="room-debt">Nợ {{ debt.debt | vnd }}</span>
-              }
-            </button>
+            </div>
           }
         </div>
       </section>

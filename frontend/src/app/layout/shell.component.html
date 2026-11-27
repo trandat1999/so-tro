@@ -43,7 +43,7 @@
     <nz-icon nzType="dashboard" />
     <span>Tổng quan</span>
   </a>
-  <a class="shell-nav-item" [routerLink]="paths.rooms" routerLinkActive="active">
+  <a class="shell-nav-item" [routerLink]="paths.rooms" [class.active]="roomsActive()">
     <nz-icon nzType="appstore" />
     <span>Phòng</span>
   </a>

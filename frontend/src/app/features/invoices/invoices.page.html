@@ -109,6 +109,11 @@
               statusLabels[invoice.status]
             }}</nz-tag>
           </div>
+          @if (invoice.carriedOver) {
+            <div class="carried">
+              <nz-tag nzColor="gold">{{ carriedOverLabel(invoice.carriedToPeriod) }}</nz-tag>
+            </div>
+          }
           <div class="meta">
             {{ formatPeriod(invoice.period) }}
             @if (invoice.dueDate) {
@@ -122,9 +127,13 @@
             <div>
               <span>Đã thu</span><strong>{{ invoice.paidAmount | vnd }}</strong>
             </div>
-            <div [class.owe]="invoice.outstanding > 0">
-              <span>Còn nợ</span><strong>{{ invoice.outstanding | vnd }}</strong>
-            </div>
+            @if (invoice.carriedOver) {
+              <div><span>Còn nợ</span><strong>Đã chuyển</strong></div>
+            } @else {
+              <div [class.owe]="invoice.outstanding > 0">
+                <span>Còn nợ</span><strong>{{ invoice.outstanding | vnd }}</strong>
+              </div>
+            }
           </div>
         </a>
       } @empty {

@@ -15,6 +15,7 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { firstValueFrom } from 'rxjs';
 import { APP_PATHS, roomDetailPath } from '../../core/app-paths';
+import { CollectPayment } from '../invoices/collect-payment.service';
 import { debtsByRoom } from '../invoices/debts';
 import { InvoiceApi } from '../invoices/invoice.api';
 import { RoomDebt } from '../invoices/invoice.models';
@@ -38,6 +39,7 @@ import { groupRoomsByFloor } from './rooms-by-floor';
 export class RoomsPage {
   private readonly api = inject(RoomApi);
   private readonly invoiceApi = inject(InvoiceApi);
+  private readonly collectPayment = inject(CollectPayment);
   private readonly dialogs = inject(DialogService);
   private readonly propertyActions = inject(PropertyActions);
   private readonly message = inject(NzMessageService);
@@ -63,6 +65,10 @@ export class RoomsPage {
   private readonly debts = signal<RoomDebt[]>([]);
   protected readonly debtMap = computed(() => debtsByRoom(this.debts()));
   protected readonly debtRoomCount = computed(() => this.debtMap().size);
+  /** Không tải được công nợ: chỉ hiện cảnh báo nhỏ, sơ đồ phòng vẫn dùng bình thường. */
+  protected readonly debtsFailed = signal(false);
+  /** Phòng đang tìm hóa đơn để thu tiền (khóa nút để không bấm hai lần). */
+  protected readonly collectingRoomId = signal<number | null>(null);
 
   /** Chỉ dùng để bỏ qua kết quả của lần tải cũ khi người dùng đổi cơ sở giữa chừng. */
   private loadSeq = 0;
@@ -76,6 +82,17 @@ export class RoomsPage {
 
   protected reload(): void {
     void this.load(this.store.currentId());
+  }
+
+  /** Nút "Thu tiền" nhanh trên thẻ phòng nợ: mở hóa đơn chưa thu đủ mới nhất của phòng. */
+  protected async collect(room: Room): Promise<void> {
+    if (this.collectingRoomId() !== null) return;
+    this.collectingRoomId.set(room.id);
+    try {
+      await this.collectPayment.open(room.propertyId, room.id);
+    } finally {
+      this.collectingRoomId.set(null);
+    }
   }
 
   protected addFirstProperty(): void {
@@ -107,6 +124,7 @@ export class RoomsPage {
   private async load(propertyId: number | null): Promise<void> {
     const seq = ++this.loadSeq;
     this.loadFailed.set(false);
+    this.debtsFailed.set(false);
     if (propertyId === null) {
       this.rooms.set([]);
       this.debts.set([]);
@@ -115,13 +133,19 @@ export class RoomsPage {
     }
     this.loading.set(true);
     try {
+      let debtsFailed = false;
       const [page, debts] = await Promise.all([
         firstValueFrom(this.api.list(propertyId)),
-        firstValueFrom(this.invoiceApi.debts(propertyId)).catch((): RoomDebt[] => []),
+        // Công nợ chỉ là thông tin thêm: lỗi thì không báo toast mà hiện cảnh báo nhỏ trên sơ đồ.
+        firstValueFrom(this.invoiceApi.debts(propertyId, true)).catch((): RoomDebt[] => {
+          debtsFailed = true;
+          return [];
+        }),
       ]);
       if (seq === this.loadSeq) {
         this.rooms.set(page.content);
         this.debts.set(debts);
+        this.debtsFailed.set(debtsFailed);
       }
     } catch {
       // errorInterceptor đã báo lỗi; hiện nút "Thử lại" để người dùng không bị kẹt.

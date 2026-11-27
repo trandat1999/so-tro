@@ -38,6 +38,9 @@ export interface InvoiceSummary {
   status: InvoiceStatus;
   /** yyyy-MM-dd */
   dueDate: string | null;
+  /** Có thể chưa có trong phản hồi danh sách; chi tiết hóa đơn luôn có. */
+  carriedOver?: boolean;
+  carriedToPeriod?: string | null;
 }
 
 export interface InvoiceLine {

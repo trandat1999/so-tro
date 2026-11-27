@@ -180,6 +180,40 @@ describe('InvoicesPage', () => {
     expect(el.querySelector('.result-success')?.textContent).toContain('Hóa đơn tạm');
   });
 
+  it('tags a carried-over invoice and shows it is not owed any more', async () => {
+    const select = fixture.componentInstance as unknown as { changeStatus(s: string): void };
+    select.changeStatus('UNPAID');
+    await fixture.whenStable();
+    listRequest().flush({
+      ...LIST,
+      content: [
+        { ...LIST.content[0], carriedOver: true, carriedToPeriod: '2026-12' },
+        LIST.content[1],
+      ],
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const [carried, normal] = [...el.querySelectorAll('.invoice')].map((c) =>
+      c.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(carried).toContain('Đã chuyển nợ sang tháng 12/2026');
+    expect(carried).toContain('Còn nợĐã chuyển');
+    expect(carried).not.toContain('1.500.000đ');
+    expect(normal).not.toContain('Đã chuyển nợ');
+    expect(el.querySelectorAll('.invoice .owe')).toHaveLength(0);
+  });
+
+  it('asks for open invoices only with the \"Chưa thu đủ\" filter', async () => {
+    const select = fixture.componentInstance as unknown as { changeStatus(s: string): void };
+    select.changeStatus('OPEN');
+    await fixture.whenStable();
+    const req = listRequest();
+    expect(req.request.params.get('openOnly')).toBe('true');
+    expect(req.request.params.has('status')).toBe(false);
+    req.flush(LIST);
+  });
+
   it('filters by status through the query parameters', async () => {
     const select = fixture.componentInstance as unknown as { changeStatus(s: string): void };
     select.changeStatus('UNPAID');

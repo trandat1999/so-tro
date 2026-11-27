@@ -171,6 +171,16 @@ describe('InvoiceDetailPage', () => {
     expect(text(el)).toContain('Đã thu đủ');
   });
 
+  it('marks a carried-over invoice and does not offer to collect on it', async () => {
+    const el = await render({ ...INVOICE, carriedOver: true, carriedToPeriod: '2026-12' }, []);
+    expect(el.querySelector('.carried-tag')?.textContent).toContain(
+      'Đã chuyển nợ sang tháng 12/2026',
+    );
+    expect(el.querySelector('button.pay')).toBeNull();
+    expect(text(el)).toContain('đã chuyển sang hóa đơn Tháng 12/2026');
+    expect(text(el)).not.toContain('Hóa đơn đã thu đủ');
+  });
+
   it('deletes a payment after confirmation and reloads the invoice', async () => {
     const el = await render(INVOICE, [
       {

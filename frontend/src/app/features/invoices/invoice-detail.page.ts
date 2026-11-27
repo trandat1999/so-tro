@@ -22,6 +22,7 @@ import { PaymentApi } from '../payments/payment.api';
 import { PAYMENT_METHOD_LABELS, Payment } from '../payments/payment.models';
 import { RecordPaymentData, RecordPaymentDialog } from '../payments/record-payment.dialog';
 import { InvoiceApi } from './invoice.api';
+import { carriedOverLabel } from './carried-over';
 import { INVOICE_STATUS_COLORS, INVOICE_STATUS_LABELS, InvoiceDetail } from './invoice.models';
 import { lineMath, lineTypeLabel } from './invoice-lines';
 
@@ -58,6 +59,7 @@ export class InvoiceDetailPage implements OnInit {
   protected readonly statusColors = INVOICE_STATUS_COLORS;
   protected readonly methodLabels = PAYMENT_METHOD_LABELS;
   protected readonly formatPeriod = formatPeriod;
+  protected readonly carriedOverLabel = carriedOverLabel;
   protected readonly formatDateTime = formatDisplayDateTime;
   protected readonly lineTypeLabel = lineTypeLabel;
   protected readonly lineMath = lineMath;

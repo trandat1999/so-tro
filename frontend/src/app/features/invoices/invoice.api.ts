@@ -1,7 +1,7 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { API_BASE } from '../../core/api/api-config';
+import { API_BASE, SKIP_ERROR_TOAST } from '../../core/api/api-config';
 import { MAX_PAGE_SIZE, PageResponse } from '../../shared/models/page';
 import { pickLatestOpenInvoice } from './debts';
 import {
@@ -55,9 +55,13 @@ export class InvoiceApi {
     return this.http.get<InvoiceDetail>(`${this.url}/${id}`);
   }
 
-  /** Phòng đang nợ, nợ nhiều nhất trước. */
-  debts(propertyId: number): Observable<RoomDebt[]> {
+  /**
+   * Phòng đang nợ, nợ nhiều nhất trước. `quiet`: màn hình chỉ dùng công nợ làm thông tin thêm và tự
+   * hiện cảnh báo nhẹ khi lỗi, nên không hiện thông báo lỗi chung (toast).
+   */
+  debts(propertyId: number, quiet = false): Observable<RoomDebt[]> {
     const params = new HttpParams().set('propertyId', propertyId);
-    return this.http.get<RoomDebt[]>(`${this.url}/debts`, { params });
+    const context = new HttpContext().set(SKIP_ERROR_TOAST, quiet);
+    return this.http.get<RoomDebt[]>(`${this.url}/debts`, { params, context });
   }
 }

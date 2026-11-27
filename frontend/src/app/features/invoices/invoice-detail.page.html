@@ -19,6 +19,11 @@
       <h2 class="panel-title">Phòng {{ inv.roomCode }} · {{ formatPeriod(inv.period) }}</h2>
       <nz-tag [nzColor]="statusColors[inv.status]">{{ statusLabels[inv.status] }}</nz-tag>
     </div>
+    @if (inv.carriedOver) {
+      <nz-tag class="carried-tag" nzColor="gold">{{
+        carriedOverLabel(inv.carriedToPeriod)
+      }}</nz-tag>
+    }
     <div class="kv">
       <span>Kỳ tính tiền</span><strong>{{ formatPeriod(inv.period) }}</strong>
     </div>
@@ -63,7 +68,13 @@
       </div>
     </div>
 
-    @if (inv.outstanding > 0) {
+    @if (inv.carriedOver) {
+      <p class="carried-note" role="status">
+        Công nợ của hóa đơn này đã chuyển sang hóa đơn
+        {{ formatPeriod(inv.carriedToPeriod) || 'kỳ sau' }}. Hãy ghi nhận thanh toán ở hóa đơn mới
+        nhất của phòng.
+      </p>
+    } @else if (inv.outstanding > 0) {
       <button
         nz-button
         nzType="primary"

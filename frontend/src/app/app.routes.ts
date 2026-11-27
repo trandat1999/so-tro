@@ -24,6 +24,21 @@ export const routes: Routes = [
         loadComponent: () => import('./features/rooms/rooms.page').then((m) => m.RoomsPage),
       },
       {
+        path: 'co-so/:propertyId/phong/:roomId',
+        loadComponent: () =>
+          import('./features/rooms/room-detail.page').then((m) => m.RoomDetailPage),
+      },
+      {
+        path: 'hop-dong/moi',
+        loadComponent: () =>
+          import('./features/contracts/contract-form.page').then((m) => m.ContractFormPage),
+      },
+      {
+        path: 'hop-dong/:id/sua',
+        loadComponent: () =>
+          import('./features/contracts/contract-form.page').then((m) => m.ContractFormPage),
+      },
+      {
         path: 'khach-thue',
         loadComponent: () => import('./features/tenants/tenants.page').then((m) => m.TenantsPage),
       },

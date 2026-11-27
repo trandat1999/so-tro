@@ -7,12 +7,14 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { firstValueFrom } from 'rxjs';
+import { roomDetailPath } from '../../core/app-paths';
 import { CurrentPropertyStore } from '../properties/current-property.store';
 import { PropertyActions } from '../properties/property-actions.service';
 import { VndPipe } from '../../shared/money/vnd.pipe';
@@ -35,6 +37,7 @@ export class RoomsPage {
   private readonly dialogs = inject(DialogService);
   private readonly propertyActions = inject(PropertyActions);
   private readonly message = inject(NzMessageService);
+  private readonly router = inject(Router);
   protected readonly store = inject(CurrentPropertyStore);
 
   protected readonly rooms = signal<Room[]>([]);
@@ -74,8 +77,9 @@ export class RoomsPage {
     void this.openForm({ defaultFloor: floors.at(-1)?.floor }, 'Thêm phòng');
   }
 
-  protected editRoom(room: Room): void {
-    void this.openForm({ room }, `Phòng ${room.code}`);
+  /** Chạm vào thẻ phòng để xem chi tiết: hợp đồng, khách và lịch sử. */
+  protected openRoom(room: Room): void {
+    void this.router.navigateByUrl(roomDetailPath(room.propertyId, room.id));
   }
 
   private async openForm(extra: Partial<RoomFormData>, title: string): Promise<void> {

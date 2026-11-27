@@ -1,0 +1,67 @@
+.back {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+
+.center {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+}
+
+.retry {
+  margin-top: 16px;
+}
+
+.dim {
+  opacity: 0.6;
+}
+
+.panel-head {
+  flex-wrap: wrap;
+}
+
+// Một dòng "nhãn: giá trị"; trên màn hẹp nhãn nằm trên, giá trị nằm dưới cho dễ đọc.
+.kv {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 8px 0;
+  font-size: 17px;
+  border-top: 1px solid #f0f0f0;
+
+  span {
+    color: #595959;
+  }
+
+  strong {
+    text-align: right;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+nz-tag[data-status='EMPTY'] {
+  color: #135200;
+  background: #f6ffed;
+  border-color: #52c41a;
+}
+
+nz-tag[data-status='OCCUPIED'] {
+  color: #003eb3;
+  background: #e6f4ff;
+  border-color: #1677ff;
+}
+
+nz-tag[data-status='MAINTENANCE'] {
+  color: #613400;
+  background: #fff7e6;
+  border-color: #fa8c16;
+}

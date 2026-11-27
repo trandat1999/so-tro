@@ -4,6 +4,10 @@ import { NzModalService } from 'ng-zorro-antd/modal';
 export interface ConfirmDeleteOptions {
   title: string;
   content?: string;
+  /** Chữ trên nút xác nhận, mặc định "Xóa". */
+  okText?: string;
+  /** Chữ trên nút từ chối, mặc định "Không xóa". */
+  cancelText?: string;
   /** Việc cần làm khi người dùng xác nhận (gọi API xóa). Hộp thoại hiện trạng thái chờ đến khi xong. */
   action: () => Promise<unknown>;
 }
@@ -17,9 +21,9 @@ export class ConfirmService {
     this.modal.confirm({
       nzTitle: options.title,
       nzContent: options.content,
-      nzOkText: 'Xóa',
+      nzOkText: options.okText ?? 'Xóa',
       nzOkDanger: true,
-      nzCancelText: 'Không xóa',
+      nzCancelText: options.cancelText ?? 'Không xóa',
       // Lỗi đã được errorInterceptor báo cho người dùng; luôn đóng hộp thoại để tránh kẹt.
       nzOnOk: () => options.action().catch(() => undefined),
     });

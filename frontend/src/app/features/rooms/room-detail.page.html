@@ -1,0 +1,138 @@
+<a class="back" [routerLink]="roomsPath"><nz-icon nzType="arrow-left" /> Sơ đồ phòng</a>
+
+@if (loading() && !room()) {
+  <div class="center"><nz-spin nzSize="large" nzTip="Đang tải..." /></div>
+} @else if (loadFailed() && !room()) {
+  <nz-alert nzType="error" nzShowIcon nzMessage="Không tải được thông tin phòng" />
+  <button nz-button nzType="primary" nzSize="large" class="retry" type="button" (click)="reload()">
+    Thử lại
+  </button>
+} @else if (room(); as room) {
+  <section class="panel" [class.dim]="loading()">
+    <div class="panel-head">
+      <h2 class="panel-title">
+        Phòng {{ room.code }}
+        <nz-tag [attr.data-status]="room.status">{{ statusLabels[room.status] }}</nz-tag>
+      </h2>
+      <button nz-button nzSize="large" type="button" (click)="editRoom()">
+        <nz-icon nzType="edit" /> Sửa phòng
+      </button>
+    </div>
+    <div class="kv">
+      <span>Tầng</span><strong>{{ room.floor }}</strong>
+    </div>
+    @if (room.area !== null) {
+      <div class="kv">
+        <span>Diện tích</span><strong>{{ room.area }} m²</strong>
+      </div>
+    }
+    @if (room.basePrice !== null) {
+      <div class="kv">
+        <span>Giá thuê niêm yết</span><strong>{{ room.basePrice | vnd }}</strong>
+      </div>
+    }
+    @if (room.note) {
+      <div class="kv">
+        <span>Ghi chú</span><strong>{{ room.note }}</strong>
+      </div>
+    }
+  </section>
+
+  <section class="panel" [class.dim]="loading()">
+    <h2 class="panel-title">Hợp đồng đang hiệu lực</h2>
+
+    @if (activeContract(); as contract) {
+      @if (representative(); as rep) {
+        <div class="kv">
+          <span>Người đại diện</span>
+          <strong>{{ rep.fullName }}{{ rep.phone ? ' · ' + rep.phone : '' }}</strong>
+        </div>
+      }
+      @for (tenant of otherTenants(); track tenant.tenantId) {
+        <div class="kv">
+          <span>Ở cùng</span>
+          <strong>{{ tenant.fullName }}{{ tenant.phone ? ' · ' + tenant.phone : '' }}</strong>
+        </div>
+      }
+      <div class="kv">
+        <span>Ngày vào ở</span><strong>{{ contract.startDate | displayDate }}</strong>
+      </div>
+      <div class="kv">
+        <span>Giá thuê</span><strong>{{ contract.rentPrice | vnd }} / tháng</strong>
+      </div>
+      <div class="kv">
+        <span>Tiền cọc</span><strong>{{ contract.deposit | vnd }}</strong>
+      </div>
+      <div class="kv">
+        <span>Ngày chốt hóa đơn</span><strong>Ngày {{ contract.billingDay }} hằng tháng</strong>
+      </div>
+
+      <div class="actions">
+        <button nz-button nzSize="large" type="button" (click)="editContract(contract)">
+          <nz-icon nzType="edit" /> Sửa hợp đồng
+        </button>
+        <button
+          nz-button
+          nzType="primary"
+          nzSize="large"
+          type="button"
+          (click)="endContract(contract)"
+        >
+          Kết thúc hợp đồng
+        </button>
+        <button nz-button nzDanger nzSize="large" type="button" (click)="cancelContract(contract)">
+          Hủy hợp đồng
+        </button>
+      </div>
+    } @else {
+      @switch (room.status) {
+        @case ('EMPTY') {
+          <p class="panel-empty">Phòng đang trống, chưa có hợp đồng nào đang hiệu lực.</p>
+          <button
+            nz-button
+            nzType="primary"
+            nzSize="large"
+            type="button"
+            (click)="createContract()"
+          >
+            <nz-icon nzType="plus" /> Tạo hợp đồng
+          </button>
+        }
+        @case ('MAINTENANCE') {
+          <p class="panel-empty">
+            Phòng đang bảo trì. Bấm "Sửa phòng" và đổi trạng thái sang "Trống" để có thể cho thuê.
+          </p>
+        }
+        @default {
+          <p class="panel-empty">
+            Phòng đang có người ở nhưng không tìm thấy hợp đồng đang hiệu lực.
+          </p>
+        }
+      }
+    }
+  </section>
+
+  <section class="panel" [class.dim]="loading()">
+    <h2 class="panel-title">Lịch sử hợp đồng</h2>
+    @for (contract of history(); track contract.id) {
+      <article class="row">
+        <div class="row-body">
+          <div class="row-title">
+            {{ contract.startDate | displayDate }} - {{ contract.endDate | displayDate }}
+            <nz-tag>{{ contractStatusLabels[contract.status] }}</nz-tag>
+          </div>
+          <div class="row-line">
+            @for (tenant of contract.tenants; track tenant.tenantId; let last = $last) {
+              {{ tenant.fullName }}{{ last ? '' : ', ' }}
+            }
+          </div>
+          <div class="row-line">
+            Giá thuê {{ contract.rentPrice | vnd }} · Cọc {{ contract.deposit | vnd }}
+          </div>
+        </div>
+      </article>
+    } @empty {
+      <p class="panel-empty">Phòng chưa có hợp đồng nào đã kết thúc.</p>
+    }
+  </section>
+}

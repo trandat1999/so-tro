@@ -44,7 +44,7 @@
               type="button"
               class="room"
               [class]="'room status-' + room.status"
-              (click)="editRoom(room)"
+              (click)="openRoom(room)"
             >
               <span class="room-code">{{ room.code }}</span>
               <span class="room-status">{{ statusLabels[room.status] }}</span>

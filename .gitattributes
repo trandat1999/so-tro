@@ -1,0 +1,5 @@
+# Script shell và cấu hình chạy trong container Linux phải dùng LF (kể cả khi checkout trên Windows).
+*.sh text eol=lf
+deploy/**/*.conf text eol=lf
+frontend/nginx.conf text eol=lf
+Dockerfile text eol=lf

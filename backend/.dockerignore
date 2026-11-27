@@ -1,0 +1,20 @@
+# Không đưa vào build context
+target/
+.git/
+.gitignore
+.gitattributes
+HELP.md
+Dockerfile
+.dockerignore
+
+# Cache Maven wrapper (jar wrapper được tải lại khi cần)
+.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.DS_Store

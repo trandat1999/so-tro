@@ -181,6 +181,39 @@ public class ContractService {
 				.toList();
 	}
 
+	/**
+	 * Mọi khách đang ở (thuộc hợp đồng đang hiệu lực) của cơ sở, theo thứ tự phòng, người đại diện trước.
+	 * Ném 404 nếu cơ sở không thuộc chủ trọ.
+	 */
+	public List<ActiveResident> findActiveResidents(Long ownerId, Long propertyId) {
+		List<Room> roomList = rooms.listAll(ownerId, propertyId);
+		if (roomList.isEmpty()) {
+			return List.of();
+		}
+		Map<Long, Room> roomById = roomList.stream().collect(Collectors.toMap(Room::getId, r -> r));
+		Map<Long, Contract> contractById = contracts.findByOwnerIdAndRoomIdIn(ownerId, roomById.keySet()).stream()
+				.filter(Contract::isActive).collect(Collectors.toMap(Contract::getId, c -> c));
+		if (contractById.isEmpty()) {
+			return List.of();
+		}
+		List<ContractTenant> allLinks = links.findByIdContractIdIn(contractById.keySet());
+		Map<Long, Tenant> tenantById = tenants.findOwnedByIds(ownerId,
+				allLinks.stream().map(link -> link.getId().tenantId()).distinct().toList());
+		List<Long> roomOrder = roomList.stream().map(Room::getId).toList();
+		return allLinks.stream()
+				.sorted(Comparator
+						.comparing((ContractTenant link) -> roomOrder
+								.indexOf(contractById.get(link.getId().contractId()).getRoomId()))
+						.thenComparing(ContractTenant::isRepresentative, Comparator.reverseOrder())
+						.thenComparing(link -> tenantById.get(link.getId().tenantId()).getFullName()))
+				.map(link -> {
+					Contract contract = contractById.get(link.getId().contractId());
+					return new ActiveResident(tenantById.get(link.getId().tenantId()),
+							roomById.get(contract.getRoomId()).getCode(), contract.getStartDate());
+				})
+				.toList();
+	}
+
 	/** Hủy hợp đồng (xóa mềm). Nếu đang hiệu lực thì trả phòng về trống. Đã có hóa đơn thì không hủy được. */
 	@Transactional
 	public void delete(Long ownerId, Long contractId) {

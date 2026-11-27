@@ -1,7 +1,11 @@
 package vn.sotro.tenant;
 
 import jakarta.validation.Valid;
+import java.nio.charset.StandardCharsets;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,9 +27,11 @@ import vn.sotro.tenant.dto.TenantResponse;
 public class TenantController {
 
 	private final TenantService tenantService;
+	private final TenantExportService exportService;
 
-	public TenantController(TenantService tenantService) {
+	public TenantController(TenantService tenantService, TenantExportService exportService) {
 		this.tenantService = tenantService;
+		this.exportService = exportService;
 	}
 
 	@GetMapping
@@ -34,6 +40,19 @@ public class TenantController {
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "50") int size) {
 		return tenantService.list(ownerId, q, PageParams.of(page, size));
+	}
+
+	/** Danh sách khách đang ở (hợp đồng hiệu lực) của một cơ sở, dạng CSV để khai báo tạm trú. */
+	@GetMapping("/export")
+	ResponseEntity<byte[]> export(@CurrentOwnerId Long ownerId, @RequestParam Long propertyId,
+			@RequestParam(required = false) String delimiter) {
+		char separator = TenantExportService.requireDelimiter(delimiter);
+		byte[] body = exportService.exportActiveTenants(ownerId, propertyId, separator);
+		return ResponseEntity.ok()
+				.contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+				.header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"khai-bao-tam-tru.csv\"")
+				.header(HttpHeaders.CACHE_CONTROL, "no-store")
+				.body(body);
 	}
 
 	@GetMapping("/{tenantId}")

@@ -28,8 +28,20 @@
 	</scm>
 	<properties>
 		<java.version>21</java.version>
+		<springdoc.version>3.2.1</springdoc.version>
 	</properties>
 	<dependencies>
+		<!-- Health check cho Docker/Nginx khi deploy (chỉ mở /actuator/health). -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<!-- Tài liệu OpenAPI (/v3/api-docs). Bản 3.2.x build trên Spring Boot 4.2.0; Swagger UI chỉ bật khi cấu hình. -->
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>${springdoc.version}</version>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-jpa</artifactId>

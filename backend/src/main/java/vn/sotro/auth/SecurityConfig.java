@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,7 +33,8 @@ import vn.sotro.common.ApiError;
 public class SecurityConfig {
 
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper) throws Exception {
+	SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
+			@Value("${springdoc.swagger-ui.enabled:false}") boolean swaggerUiEnabled) throws Exception {
 		AuthenticationEntryPoint entryPoint = (request, response, ex) -> writeError(response, objectMapper,
 				401, ApiError.of("UNAUTHORIZED", "Vui lòng đăng nhập để tiếp tục"));
 		AccessDeniedHandler deniedHandler = (request, response, ex) -> writeError(response, objectMapper,
@@ -42,14 +44,23 @@ public class SecurityConfig {
 				// API không dùng cookie/session, xác thực bằng Bearer token nên không cần CSRF.
 				.csrf(AbstractHttpConfigurer::disable)
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-				.authorizeHttpRequests(auth -> auth
-						.requestMatchers(HttpMethod.POST,
-								"/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh",
-								"/api/v1/auth/logout").permitAll()
-						// Trang hóa đơn công khai cho khách thuê: chỉ đọc, có rate limit, quyền là biết token.
-						.requestMatchers(HttpMethod.GET, "/api/v1/public/**").permitAll()
-						.requestMatchers("/error").permitAll()
-						.anyRequest().authenticated())
+				.authorizeHttpRequests(auth -> {
+					auth.requestMatchers(HttpMethod.POST,
+							"/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh",
+							"/api/v1/auth/logout").permitAll();
+					// Trang hóa đơn công khai cho khách thuê: chỉ đọc, có rate limit, quyền là biết token.
+					auth.requestMatchers(HttpMethod.GET, "/api/v1/public/**").permitAll();
+					// Tài liệu OpenAPI dạng JSON (không chứa bí mật). Swagger UI chỉ mở khi được bật bằng cấu hình.
+					auth.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**").permitAll();
+					if (swaggerUiEnabled) {
+						auth.requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**").permitAll();
+					}
+					// Chỉ mở health check cho Docker/Nginx. Mọi endpoint actuator khác bị từ chối.
+					auth.requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll();
+					auth.requestMatchers("/actuator", "/actuator/**").denyAll();
+					auth.requestMatchers("/error").permitAll();
+					auth.anyRequest().authenticated();
+				})
 				.oauth2ResourceServer(oauth2 -> oauth2
 						.jwt(Customizer.withDefaults())
 						.authenticationEntryPoint(entryPoint))

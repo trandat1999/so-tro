@@ -95,7 +95,7 @@ export class RegisterPage {
       .register(this.form.getRawValue())
       .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
-        next: () => this.router.navigateByUrl(APP_PATHS.rooms),
+        next: () => this.router.navigateByUrl(APP_PATHS.home),
         error: (error: unknown) => applyServerErrors(this.form, error, this.message),
       });
   }

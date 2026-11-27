@@ -1,0 +1,159 @@
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+}
+
+.state {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+}
+
+.retry {
+  margin-top: 16px;
+}
+
+.dim {
+  opacity: 0.6;
+}
+
+// Hai cột trên điện thoại, bốn cột khi màn hình rộng.
+.counts {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+
+  @media (min-width: 640px) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.count {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 96px;
+  padding: 8px;
+  text-align: center;
+  background: #fff;
+  border: 2px solid;
+  border-radius: 12px;
+}
+
+.count-value {
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.count-label {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+// Màu theo loại; luôn kèm nhãn chữ để người khó phân biệt màu vẫn đọc được.
+.count.tone-green {
+  color: #135200;
+  background: #f6ffed;
+  border-color: #52c41a;
+}
+
+.count.tone-blue {
+  color: #003eb3;
+  background: #e6f4ff;
+  border-color: #1677ff;
+}
+
+.count.tone-orange {
+  color: #613400;
+  background: #fff7e6;
+  border-color: #fa8c16;
+}
+
+.count.tone-red {
+  color: #820014;
+  background: #fff1f0;
+  border-color: #cf1322;
+}
+
+.money-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 18px;
+  border-top: 1px solid #f0f0f0;
+  background: transparent;
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  strong {
+    font-size: 24px;
+  }
+
+  &.tone-green strong {
+    color: #389e0d;
+  }
+
+  &.tone-red strong {
+    color: #cf1322;
+  }
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  color: inherit;
+  border-top: 1px solid #f0f0f0;
+}
+
+.item-body {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+}
+
+.item-title {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.item-line {
+  font-size: 16px;
+  color: #595959;
+}
+
+.item-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.owe {
+  font-size: 20px;
+  color: #cf1322;
+  white-space: nowrap;
+}
+
+.rent {
+  font-size: 18px;
+  white-space: nowrap;
+}

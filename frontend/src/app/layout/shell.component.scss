@@ -80,10 +80,11 @@
   }
 }
 
-// Năm mục menu: màn hình hẹp giảm chữ một chút để "Khách thuê" không bị cắt.
+// Sáu mục menu: màn hình hẹp giảm chữ để "Khách thuê", "Tổng quan" không bị cắt hay xuống dòng.
 @media (max-width: 420px) {
   .shell-nav-item {
-    font-size: 14px;
+    font-size: 12px;
+    white-space: nowrap;
   }
 }
 

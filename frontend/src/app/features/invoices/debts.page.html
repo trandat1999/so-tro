@@ -30,18 +30,26 @@
 
     <div class="list" [class.dim]="loading()">
       @for (row of rows(); track row.debt.roomId) {
-        <a class="debt" [routerLink]="row.link">
-          <div class="debt-body">
+        <article class="debt">
+          <a class="debt-body" [routerLink]="row.roomLink">
             <div class="debt-room">Phòng {{ row.debt.roomCode }}</div>
-            <div class="debt-line">
-              {{ row.debt.unpaidInvoices }} hóa đơn chưa thu đủ
-              @if (row.periodLabel) {
-                · mới nhất {{ row.periodLabel }}
-              }
-            </div>
+            <div class="debt-line">{{ row.debt.unpaidInvoices }} hóa đơn chưa thu đủ</div>
+          </a>
+          <div class="debt-side">
+            <strong class="debt-amount">{{ row.debt.debt | vnd }}</strong>
+            <button
+              nz-button
+              nzType="primary"
+              nzSize="large"
+              type="button"
+              [nzLoading]="collectingRoomId() === row.debt.roomId"
+              [disabled]="collectingRoomId() !== null"
+              (click)="collect(row.debt.roomId)"
+            >
+              Thu tiền
+            </button>
           </div>
-          <strong class="debt-amount">{{ row.debt.debt | vnd }}</strong>
-        </a>
+        </article>
       }
     </div>
   }

@@ -17,22 +17,19 @@ export function totalDebt(debts: RoomDebt[]): number {
 }
 
 /**
- * Hóa đơn chưa thu đủ mới nhất của từng phòng (kỳ lớn nhất, bằng nhau thì id lớn nhất).
+ * Hóa đơn chưa thu đủ mới nhất trong danh sách (kỳ lớn nhất, bằng nhau thì id lớn nhất), hoặc null.
  * Công nợ kỳ trước được gộp sang hóa đơn kỳ sau nên đây là nơi chủ trọ nên thu tiền.
  */
-export function latestOutstandingInvoiceByRoom(
-  invoices: InvoiceSummary[],
-): Map<number, InvoiceSummary> {
-  const latest = new Map<number, InvoiceSummary>();
+export function pickLatestOpenInvoice(invoices: InvoiceSummary[]): InvoiceSummary | null {
+  let latest: InvoiceSummary | null = null;
   for (const invoice of invoices) {
     if (invoice.outstanding <= 0) continue;
-    const current = latest.get(invoice.roomId);
     if (
-      !current ||
-      invoice.period > current.period ||
-      (invoice.period === current.period && invoice.id > current.id)
+      !latest ||
+      invoice.period > latest.period ||
+      (invoice.period === latest.period && invoice.id > latest.id)
     ) {
-      latest.set(invoice.roomId, invoice);
+      latest = invoice;
     }
   }
   return latest;

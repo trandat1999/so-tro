@@ -1,4 +1,4 @@
-import { debtsByRoom, latestOutstandingInvoiceByRoom, sortDebts, totalDebt } from './debts';
+import { debtsByRoom, pickLatestOpenInvoice, sortDebts, totalDebt } from './debts';
 import { InvoiceSummary, RoomDebt } from './invoice.models';
 
 function debt(roomId: number, roomCode: string, amount: number): RoomDebt {
@@ -41,25 +41,27 @@ describe('debtsByRoom / totalDebt', () => {
   });
 });
 
-describe('latestOutstandingInvoiceByRoom', () => {
-  it('picks the newest period per room and ignores settled invoices', () => {
-    const map = latestOutstandingInvoiceByRoom([
+describe('pickLatestOpenInvoice', () => {
+  it('picks the newest period and ignores settled invoices', () => {
+    const latest = pickLatestOpenInvoice([
       invoice(1, 7, '2026-09', 300),
       invoice(2, 7, '2026-11', 800),
       invoice(3, 7, '2026-10', 500),
-      invoice(4, 8, '2026-11', 0),
-      invoice(5, 9, '2026-10', 100),
+      invoice(4, 7, '2026-12', 0),
     ]);
-    expect(map.get(7)?.id).toBe(2);
-    expect(map.has(8)).toBe(false);
-    expect(map.get(9)?.id).toBe(5);
+    expect(latest?.id).toBe(2);
   });
 
   it('breaks a period tie with the larger id', () => {
-    const map = latestOutstandingInvoiceByRoom([
-      invoice(10, 7, '2026-11', 300),
+    const latest = pickLatestOpenInvoice([
       invoice(12, 7, '2026-11', 300),
+      invoice(10, 7, '2026-11', 300),
     ]);
-    expect(map.get(7)?.id).toBe(12);
+    expect(latest?.id).toBe(12);
+  });
+
+  it('returns null when nothing is open', () => {
+    expect(pickLatestOpenInvoice([])).toBeNull();
+    expect(pickLatestOpenInvoice([invoice(1, 7, '2026-11', 0)])).toBeNull();
   });
 });

@@ -41,11 +41,17 @@
         <span>Công nợ ({{ debt.unpaidInvoices }} hóa đơn chưa thu đủ)</span>
         <strong>{{ debt.debt | vnd }}</strong>
       </div>
-      @if (debtInvoicePath(); as path) {
-        <a nz-button nzType="primary" nzSize="large" class="collect" [routerLink]="path"
-          >Thu tiền</a
-        >
-      }
+      <button
+        nz-button
+        nzType="primary"
+        nzSize="large"
+        class="collect"
+        type="button"
+        [nzLoading]="collecting()"
+        (click)="collect()"
+      >
+        Thu tiền
+      </button>
     }
   </section>
 

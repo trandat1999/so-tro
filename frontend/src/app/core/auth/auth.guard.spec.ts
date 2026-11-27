@@ -45,7 +45,7 @@ describe('auth guards', () => {
 
     it('sends signed-in users to the home page', () => {
       TestBed.inject(TokenStorage).write({ accessToken: 'a', refreshToken: 'r' });
-      expect((runGuard(guestGuard) as UrlTree).toString()).toBe('/phong');
+      expect((runGuard(guestGuard) as UrlTree).toString()).toBe('/');
     });
   });
 });

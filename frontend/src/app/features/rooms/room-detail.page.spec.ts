@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { provideNzI18n, vi_VN } from 'ng-zorro-antd/i18n';
 import { TokenStorage } from '../../core/auth/token-storage';
 import { provideAppUi } from '../../core/ui/ui.providers';
@@ -89,40 +89,10 @@ describe('RoomDetailPage', () => {
     });
     await fixture.whenStable();
     backend.expectOne('/api/v1/invoices/debts?propertyId=7').flush(debts);
-    if (debts.length > 0) {
-      await new Promise((resolve) => setTimeout(resolve));
-      flushOutstanding();
-    }
     await fixture.whenStable();
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
-  }
-
-  function flushOutstanding(): void {
-    const invoice = (id: number, period: string) => ({
-      id,
-      roomId: 5,
-      roomCode: '101',
-      period,
-      totalAmount: 1000000,
-      paidAmount: 0,
-      outstanding: 1000000,
-      status: 'UNPAID',
-    });
-    const page = (content: object[]) => ({
-      content,
-      page: 0,
-      size: 200,
-      totalElements: content.length,
-      totalPages: 1,
-    });
-    backend
-      .expectOne((r) => r.url === '/api/v1/invoices' && r.params.get('status') === 'UNPAID')
-      .flush(page([invoice(30, '2026-10'), invoice(31, '2026-11')]));
-    backend
-      .expectOne((r) => r.url === '/api/v1/invoices' && r.params.get('status') === 'PARTIAL')
-      .flush(page([]));
   }
 
   function buttonLabels(el: HTMLElement): string[] {
@@ -174,7 +144,7 @@ describe('RoomDetailPage', () => {
     backend.verify();
   });
 
-  it('shows the room debt with a link to collect on the latest unpaid invoice', async () => {
+  it('shows the room debt and opens the latest open invoice from the collect button', async () => {
     const el = await render(
       'OCCUPIED',
       [ACTIVE_CONTRACT],
@@ -182,12 +152,34 @@ describe('RoomDetailPage', () => {
     );
     expect(el.querySelector('.kv.debt')?.textContent).toContain('2 hóa đơn chưa thu đủ');
     expect(el.querySelector('.kv.debt')?.textContent).toContain('2.000.000đ');
-    const collect = el.querySelector('a.collect');
-    expect(collect?.textContent).toContain('Thu tiền');
-    expect(collect?.getAttribute('href')).toBe('/hoa-don/31');
+    const collect = el.querySelector<HTMLButtonElement>('button.collect')!;
+    expect(collect.textContent).toContain('Thu tiền');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    collect.click();
+    const req = backend.expectOne((r) => r.url === '/api/v1/invoices');
+    expect(req.request.params.get('openOnly')).toBe('true');
+    expect(req.request.params.get('roomId')).toBe('5');
+    expect(req.request.params.get('propertyId')).toBe('7');
+    expect(req.request.params.has('status')).toBe(false);
+    const invoice = (id: number, period: string) => ({
+      id,
+      roomId: 5,
+      roomCode: '101',
+      period,
+      outstanding: 1000000,
+      status: 'UNPAID',
+    });
+    req.flush({
+      content: [invoice(30, '2026-10'), invoice(31, '2026-11')],
+      page: 0,
+      size: 200,
+      totalElements: 2,
+      totalPages: 1,
+    });
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/hoa-don/31'));
     backend.verify();
   });
-
   it('hides the debt row when the room owes nothing', async () => {
     const el = await render('OCCUPIED', [ACTIVE_CONTRACT], []);
     expect(el.querySelector('.kv.debt')).toBeNull();

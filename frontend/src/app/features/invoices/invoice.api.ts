@@ -1,13 +1,13 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, forkJoin, map } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { API_BASE } from '../../core/api/api-config';
 import { MAX_PAGE_SIZE, PageResponse } from '../../shared/models/page';
+import { pickLatestOpenInvoice } from './debts';
 import {
   GenerateInvoicesRequest,
   GenerateInvoicesResult,
   InvoiceDetail,
-  InvoiceStatus,
   InvoiceStatusFilter,
   InvoiceSummary,
   RoomDebt,
@@ -23,17 +23,32 @@ export class InvoiceApi {
     return this.http.post<GenerateInvoicesResult>(`${this.url}/generate`, request);
   }
 
-  /** Trang đánh số từ 0 như backend. period/status bỏ trống = không lọc. */
+  /**
+   * Trang đánh số từ 0 như backend. period/status bỏ trống = không lọc. Bộ lọc "OPEN" (chưa thu đủ)
+   * gửi openOnly=true để backend trả đúng UNPAID + PARTIAL và phân trang chuẩn.
+   */
   list(
     propertyId: number,
-    filter: { period?: string | null; status?: InvoiceStatusFilter },
+    filter: { period?: string | null; status?: InvoiceStatusFilter; roomId?: number },
     page: number,
     size: number,
   ): Observable<PageResponse<InvoiceSummary>> {
     let params = new HttpParams().set('propertyId', propertyId).set('page', page).set('size', size);
     if (filter.period) params = params.set('period', filter.period);
-    if (filter.status && filter.status !== 'ALL') params = params.set('status', filter.status);
+    if (filter.status === 'OPEN') params = params.set('openOnly', true);
+    else if (filter.status && filter.status !== 'ALL') params = params.set('status', filter.status);
+    if (filter.roomId !== undefined) params = params.set('roomId', filter.roomId);
     return this.http.get<PageResponse<InvoiceSummary>>(this.url, { params });
+  }
+
+  /**
+   * Hóa đơn chưa thu đủ mới nhất của một phòng (kỳ lớn nhất, bằng nhau thì id lớn nhất), hoặc null.
+   * Công nợ kỳ trước đã gộp vào hóa đơn kỳ sau nên đây là hóa đơn chủ trọ nên thu tiền.
+   */
+  latestOpen(propertyId: number, roomId: number): Observable<InvoiceSummary | null> {
+    return this.list(propertyId, { status: 'OPEN', roomId }, 0, MAX_PAGE_SIZE).pipe(
+      map((page) => pickLatestOpenInvoice(page.content)),
+    );
   }
 
   get(id: number): Observable<InvoiceDetail> {
@@ -44,17 +59,5 @@ export class InvoiceApi {
   debts(propertyId: number): Observable<RoomDebt[]> {
     const params = new HttpParams().set('propertyId', propertyId);
     return this.http.get<RoomDebt[]>(`${this.url}/debts`, { params });
-  }
-
-  /**
-   * Mọi hóa đơn chưa thu đủ của cơ sở (mọi kỳ). Backend không có bộ lọc "chưa thu đủ" nên gộp
-   * hai trạng thái UNPAID và PARTIAL.
-   */
-  listOutstanding(propertyId: number): Observable<InvoiceSummary[]> {
-    const byStatus = (status: InvoiceStatus) =>
-      this.list(propertyId, { status }, 0, MAX_PAGE_SIZE).pipe(map((page) => page.content));
-    return forkJoin([byStatus('UNPAID'), byStatus('PARTIAL')]).pipe(
-      map(([unpaid, partial]) => [...unpaid, ...partial]),
-    );
   }
 }

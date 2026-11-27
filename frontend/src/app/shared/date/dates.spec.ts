@@ -1,4 +1,11 @@
-import { formatDisplayDate, formatDisplayDateTime, parseIsoDate, toIsoDate } from './dates';
+import {
+  daysBetween,
+  formatDisplayDate,
+  formatDisplayDateTime,
+  parseIsoDate,
+  todayIso,
+  toIsoDate,
+} from './dates';
 import { DisplayDatePipe } from './display-date.pipe';
 
 describe('dates', () => {
@@ -30,5 +37,19 @@ describe('dates', () => {
     expect(formatDisplayDateTime('2026-12-31T17:30:00Z')).toBe('01/01/2027 00:30');
     expect(formatDisplayDateTime('')).toBe('');
     expect(formatDisplayDateTime('not a date')).toBe('');
+  });
+});
+
+describe('todayIso / daysBetween', () => {
+  it('uses the Vietnam date even when UTC is still the previous day', () => {
+    expect(todayIso(new Date('2026-11-27T18:30:00Z'))).toBe('2026-11-28');
+    expect(todayIso(new Date('2026-11-27T10:00:00Z'))).toBe('2026-11-27');
+  });
+
+  it('counts days between ISO dates across months, leap years and in both directions', () => {
+    expect(daysBetween('2026-11-27', '2026-11-27')).toBe(0);
+    expect(daysBetween('2026-11-27', '2026-12-10')).toBe(13);
+    expect(daysBetween('2028-02-28', '2028-03-01')).toBe(2);
+    expect(daysBetween('2026-11-27', '2026-11-20')).toBe(-7);
   });
 });

@@ -60,6 +60,14 @@
 .debt-body {
   flex: 1;
   min-width: 0;
+  color: inherit;
+}
+
+.debt-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
 }
 
 .debt-room {

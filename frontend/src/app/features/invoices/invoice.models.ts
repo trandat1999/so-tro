@@ -92,11 +92,12 @@ export interface RoomDebt {
   unpaidInvoices: number;
 }
 
-/** Lọc theo trạng thái; ALL = không lọc. */
-export type InvoiceStatusFilter = InvoiceStatus | 'ALL';
+/** Lọc theo trạng thái; ALL = không lọc, OPEN = chưa thu đủ (UNPAID + PARTIAL, gửi openOnly=true). */
+export type InvoiceStatusFilter = InvoiceStatus | 'ALL' | 'OPEN';
 
 export const INVOICE_STATUS_FILTERS: { value: InvoiceStatusFilter; label: string }[] = [
   { value: 'ALL', label: 'Tất cả' },
+  { value: 'OPEN', label: 'Chưa thu đủ' },
   { value: 'UNPAID', label: INVOICE_STATUS_LABELS.UNPAID },
   { value: 'PARTIAL', label: INVOICE_STATUS_LABELS.PARTIAL },
   { value: 'PAID', label: INVOICE_STATUS_LABELS.PAID },

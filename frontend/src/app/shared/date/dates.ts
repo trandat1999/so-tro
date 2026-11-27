@@ -45,3 +45,25 @@ export function formatDisplayDateTime(instant: string | null | undefined): strin
   );
   return `${parts['day']}/${parts['month']}/${parts['year']} ${parts['hour']}:${parts['minute']}`;
 }
+
+const ISO_DATE_PARTS = new Intl.DateTimeFormat('en-CA', {
+  timeZone: BUSINESS_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Hôm nay theo giờ Việt Nam dạng "yyyy-MM-dd" (không phụ thuộc múi giờ của điện thoại). */
+export function todayIso(now: Date = new Date()): string {
+  const parts = Object.fromEntries(ISO_DATE_PARTS.formatToParts(now).map((p) => [p.type, p.value]));
+  return `${parts['year']}-${parts['month']}-${parts['day']}`;
+}
+
+/** Số ngày từ `from` đến `to` (cả hai dạng "yyyy-MM-dd"); âm nếu `to` đã qua. */
+export function daysBetween(from: string, to: string): number {
+  const toUtc = (iso: string) => {
+    const [year, month, day] = iso.split('-').map(Number);
+    return Date.UTC(year, month - 1, day);
+  };
+  return Math.round((toUtc(to) - toUtc(from)) / 86_400_000);
+}

@@ -33,6 +33,15 @@
 </main>
 
 <nav class="shell-nav" aria-label="Menu chính">
+  <a
+    class="shell-nav-item"
+    [routerLink]="paths.home"
+    routerLinkActive="active"
+    [routerLinkActiveOptions]="{ exact: true }"
+  >
+    <nz-icon nzType="dashboard" />
+    <span>Tổng quan</span>
+  </a>
   <a class="shell-nav-item" [routerLink]="paths.rooms" routerLinkActive="active">
     <nz-icon nzType="appstore" />
     <span>Phòng</span>

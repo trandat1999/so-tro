@@ -1,8 +1,16 @@
+import { HttpContextToken } from '@angular/common/http';
+
 /**
  * Tiền tố chung của API. Dùng đường dẫn tương đối: khi dev, proxy.conf.json chuyển /api sang backend;
  * khi deploy, Nginx làm việc đó. Không hard-code địa chỉ backend ở bất kỳ đâu khác.
  */
 export const API_BASE = '/api/v1';
+
+/**
+ * Đặt true trong HttpContext của request mà màn hình tự xử lý lỗi (ví dụ 409 kèm cảnh báo cần xác nhận),
+ * để errorInterceptor không hiện thêm thông báo lỗi chung.
+ */
+export const SKIP_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
 
 const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh'];
 

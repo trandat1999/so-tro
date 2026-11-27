@@ -3,6 +3,9 @@ export const APP_PATHS = {
   login: '/dang-nhap',
   register: '/dang-ky',
   rooms: '/phong',
+  meters: '/chot-so',
+  invoices: '/hoa-don',
+  debts: '/cong-no',
   tenants: '/khach-thue',
   settings: '/cai-dat',
 } as const;
@@ -19,4 +22,9 @@ export function newContractPath(): string {
 
 export function editContractPath(contractId: number): string {
   return `/hop-dong/${contractId}/sua`;
+}
+
+/** Chi tiết một hóa đơn: /hoa-don/:id */
+export function invoiceDetailPath(invoiceId: number): string {
+  return `${APP_PATHS.invoices}/${invoiceId}`;
 }

@@ -1,0 +1,244 @@
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+}
+
+.toolbar {
+  padding: 12px;
+}
+
+.state {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+}
+
+.retry {
+  margin-top: 16px;
+}
+
+.hint {
+  margin: 0 0 12px;
+  font-size: 16px;
+  color: #595959;
+}
+
+.general-error {
+  margin-bottom: 12px;
+}
+
+.saved-box {
+  margin-bottom: 12px;
+  padding: 12px;
+  font-size: 17px;
+  color: #135200;
+  background: #f6ffed;
+  border: 1px solid #52c41a;
+  border-radius: 10px;
+}
+
+.dim {
+  opacity: 0.6;
+}
+
+.rooms {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.room-card {
+  padding: 12px;
+  background: #fff;
+  border-radius: 12px;
+}
+
+.room-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+}
+
+.room-code {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.room-meta {
+  font-size: 16px;
+  color: #595959;
+}
+
+.chip {
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid;
+  border-radius: 12px;
+}
+
+.status-EMPTY {
+  color: #135200;
+  background: #f6ffed;
+  border-color: #52c41a;
+}
+
+.status-OCCUPIED {
+  color: #003eb3;
+  background: #e6f4ff;
+  border-color: #1677ff;
+}
+
+.status-MAINTENANCE {
+  color: #613400;
+  background: #fff7e6;
+  border-color: #fa8c16;
+}
+
+.cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.cell {
+  padding: 10px;
+  border: 1px solid #d9d9d9;
+  border-radius: 10px;
+
+  &.has-error {
+    border-color: #cf1322;
+    background: #fff1f0;
+  }
+}
+
+.cell-title {
+  margin-bottom: 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.unit {
+  font-weight: 400;
+  color: #595959;
+}
+
+.saved-mark {
+  margin-left: 8px;
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #135200;
+  background: #f6ffed;
+  border: 1px solid #52c41a;
+  border-radius: 10px;
+}
+
+.previous,
+.usage {
+  margin: 2px 0 6px;
+  font-size: 17px;
+}
+
+.usage {
+  color: #003eb3;
+}
+
+.field {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.field-label {
+  display: block;
+  font-size: 16px;
+  color: #595959;
+}
+
+// Ô nhập số to, chữ lớn để bấm và đọc dễ trên điện thoại.
+.reading {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 600;
+  background: #fff;
+  border: 2px solid #d9d9d9;
+  border-radius: 8px;
+
+  &:focus {
+    border-color: #1677ff;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.2);
+  }
+
+  &.invalid {
+    border-color: #cf1322;
+  }
+}
+
+.error {
+  margin: 0 0 6px;
+  font-size: 16px;
+  color: #cf1322;
+}
+
+.replace {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 17px;
+  cursor: pointer;
+
+  input {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+// Thanh lưu dính phía trên menu dưới cùng, luôn bấm được dù bảng dài.
+.save-bar {
+  position: sticky;
+  bottom: 76px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.save-info {
+  flex: 1;
+  font-size: 16px;
+}
+
+.save-error {
+  color: #cf1322;
+  font-weight: 600;
+}
+
+.warn-intro {
+  font-size: 16px;
+}
+
+.warn-list {
+  padding-left: 20px;
+  font-size: 16px;
+}

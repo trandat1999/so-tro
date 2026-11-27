@@ -39,6 +39,10 @@ export const routes: Routes = [
           import('./features/contracts/contract-form.page').then((m) => m.ContractFormPage),
       },
       {
+        path: 'chot-so',
+        loadComponent: () => import('./features/meters/meters.page').then((m) => m.MetersPage),
+      },
+      {
         path: 'khach-thue',
         loadComponent: () => import('./features/tenants/tenants.page').then((m) => m.TenantsPage),
       },

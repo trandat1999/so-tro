@@ -1,0 +1,224 @@
+<div class="head">
+  <h2 class="title">Chốt số điện nước</h2>
+</div>
+
+<ng-template #warningsTemplate>
+  <p class="warn-intro">
+    Các phòng dưới đây dùng nhiều hơn hẳn mức trung bình các tháng trước. Hãy kiểm tra lại số vừa
+    nhập; nếu đúng thì bấm "Đúng rồi, vẫn lưu".
+  </p>
+  <ul class="warn-list">
+    @for (warning of warnings(); track warning.roomId + ':' + warning.serviceId) {
+      <li>{{ warning.message }}</li>
+    }
+  </ul>
+</ng-template>
+
+@if (store.current()) {
+  <div class="panel toolbar">
+    <app-period-picker [period]="period()" (periodChange)="changePeriod($event)" />
+  </div>
+
+  @if (loading() && rows().length === 0) {
+    <div class="state"><nz-spin nzSize="large" nzTip="Đang tải bảng chỉ số..." /></div>
+  } @else if (loadFailed()) {
+    <nz-alert nzType="error" nzShowIcon nzMessage="Không tải được bảng chỉ số" />
+    <button
+      nz-button
+      nzType="primary"
+      nzSize="large"
+      class="retry"
+      type="button"
+      (click)="reload()"
+    >
+      Thử lại
+    </button>
+  } @else if (rows().length === 0) {
+    <div class="panel">
+      <p class="panel-empty">Cơ sở này chưa có phòng nào. Hãy thêm phòng ở màn hình "Phòng".</p>
+    </div>
+  } @else if (!hasServices()) {
+    <div class="panel">
+      <p class="panel-empty">
+        Cơ sở này chưa có dịch vụ điện hoặc nước. Vào "Cài đặt" để thêm dịch vụ điện, nước rồi quay
+        lại đây chốt số.
+      </p>
+    </div>
+  } @else {
+    <p class="hint">
+      Nhập số hiện tại trên đồng hồ rồi bấm Enter (hoặc nút "Tiếp" trên bàn phím) để sang phòng kế
+      tiếp. Số lẻ dùng dấu phẩy, ví dụ 12,5.
+    </p>
+
+    @for (error of generalErrors(); track error) {
+      <nz-alert class="general-error" nzType="error" nzShowIcon [nzMessage]="error" />
+    }
+
+    @if (savedCount() !== null) {
+      <div class="saved-box" role="status">
+        Đã lưu {{ savedCount() }} chỉ số.
+        <a [routerLink]="invoicesPath" [queryParams]="{ period: period() }"
+          >Sang tạo hóa đơn tháng này</a
+        >
+      </div>
+    }
+
+    <div class="rooms" [class.dim]="loading()">
+      @for (row of rows(); track row.roomId) {
+        <article class="room-card">
+          <header class="room-head">
+            <span class="room-code">Phòng {{ row.roomCode }}</span>
+            <span class="room-meta">Tầng {{ row.floor }}</span>
+            <span class="chip" [class]="'chip status-' + row.roomStatus">
+              {{ statusLabels[row.roomStatus] }}
+            </span>
+          </header>
+
+          <div class="cells">
+            @for (cell of row.cells; track cell.key) {
+              @let state = cellState()[cell.key];
+              <div class="cell" [class.has-error]="state.invalid">
+                <div class="cell-title">
+                  {{ cell.serviceName }}
+                  @if (cell.unit) {
+                    <span class="unit">({{ cell.unit }})</span>
+                  }
+                  @if (cell.saved) {
+                    <span class="saved-mark">Đã chốt</span>
+                  }
+                </div>
+
+                @if (cell.previousEditable) {
+                  <label class="field">
+                    <span class="field-label">Số đầu (phòng chưa có kỳ trước)</span>
+                    <input
+                      class="reading"
+                      type="text"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      [class.invalid]="state.errors.previous"
+                      [attr.aria-label]="'Số đầu ' + cell.serviceName + ' phòng ' + row.roomCode"
+                      [value]="cell.previous"
+                      (input)="onInput(cell.key, 'previous', $event)"
+                    />
+                  </label>
+                  @if (state.errors.previous; as text) {
+                    <div class="error" role="alert">{{ text }}</div>
+                  }
+                } @else {
+                  <div class="previous">
+                    Số cũ: <strong>{{ formatReading(cell.previous) }}</strong>
+                  </div>
+                }
+
+                <label class="field">
+                  <span class="field-label">Số mới</span>
+                  <input
+                    class="reading"
+                    type="text"
+                    inputmode="decimal"
+                    enterkeyhint="next"
+                    autocomplete="off"
+                    placeholder="Nhập số mới"
+                    [attr.data-cell-key]="cell.key"
+                    [class.invalid]="state.errors.current"
+                    [attr.aria-label]="'Số mới ' + cell.serviceName + ' phòng ' + row.roomCode"
+                    [value]="cell.current"
+                    (input)="onInput(cell.key, 'current', $event)"
+                    (keydown.enter)="onEnter($event, cell.key)"
+                  />
+                </label>
+                @if (state.errors.current; as text) {
+                  <div class="error" role="alert">{{ text }}</div>
+                }
+                @if (state.consumption !== null) {
+                  <div class="usage">
+                    Dùng: <strong>{{ formatReading(state.consumption) }} {{ cell.unit }}</strong>
+                  </div>
+                }
+
+                <label class="replace">
+                  <input
+                    type="checkbox"
+                    [checked]="cell.replaced"
+                    (change)="onReplacedChange(cell.key, $event)"
+                  />
+                  Thay đồng hồ
+                </label>
+                @if (cell.replaced) {
+                  <label class="field">
+                    <span class="field-label">Số cuối của đồng hồ cũ</span>
+                    <input
+                      class="reading"
+                      type="text"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      [class.invalid]="state.errors.oldFinal"
+                      [attr.aria-label]="
+                        'Số cuối đồng hồ cũ ' + cell.serviceName + ' phòng ' + row.roomCode
+                      "
+                      [value]="cell.oldFinal"
+                      (input)="onInput(cell.key, 'oldFinal', $event)"
+                    />
+                  </label>
+                  @if (state.errors.oldFinal; as text) {
+                    <div class="error" role="alert">{{ text }}</div>
+                  }
+                  <label class="field">
+                    <span class="field-label">Số đầu của đồng hồ mới (thường là 0)</span>
+                    <input
+                      class="reading"
+                      type="text"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      [class.invalid]="state.errors.newStart"
+                      [attr.aria-label]="
+                        'Số đầu đồng hồ mới ' + cell.serviceName + ' phòng ' + row.roomCode
+                      "
+                      [value]="cell.newStart"
+                      (input)="onInput(cell.key, 'newStart', $event)"
+                    />
+                  </label>
+                  @if (state.errors.newStart; as text) {
+                    <div class="error" role="alert">{{ text }}</div>
+                  }
+                }
+                @if (state.errors.cell; as text) {
+                  <div class="error" role="alert">{{ text }}</div>
+                }
+              </div>
+            }
+          </div>
+        </article>
+      }
+    </div>
+
+    <div class="save-bar">
+      <span class="save-info" aria-live="polite">
+        @if (errorCount() > 0) {
+          <span class="save-error">{{ errorCount() }} ô chưa đúng, hãy sửa trước khi lưu</span>
+        } @else if (pendingCount() > 0) {
+          Có {{ pendingCount() }} chỉ số chưa lưu
+        } @else {
+          Chưa có số nào mới để lưu
+        }
+      </span>
+      <button
+        nz-button
+        nzType="primary"
+        nzSize="large"
+        class="save-button"
+        type="button"
+        [nzLoading]="saving()"
+        [disabled]="pendingCount() === 0 || errorCount() > 0"
+        (click)="save()"
+      >
+        Lưu chỉ số
+      </button>
+    </div>
+  }
+} @else {
+  <div class="panel">
+    <p class="panel-empty">Hãy thêm cơ sở (dãy trọ) ở màn hình "Phòng" trước khi chốt số.</p>
+  </div>
+}

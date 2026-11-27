@@ -16,6 +16,7 @@ import {
   RightOutline,
   SettingOutline,
   TeamOutline,
+  ThunderboltOutline,
 } from '@ant-design/icons-angular/icons';
 
 /**
@@ -39,4 +40,5 @@ export const APP_ICONS: IconDefinition[] = [
   RightOutline,
   SettingOutline,
   TeamOutline,
+  ThunderboltOutline,
 ];

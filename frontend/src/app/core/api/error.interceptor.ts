@@ -2,7 +2,7 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { catchError, throwError } from 'rxjs';
-import { isApiUrl } from './api-config';
+import { SKIP_ERROR_TOAST, isApiUrl } from './api-config';
 import { toApiError } from './api-error';
 
 /**
@@ -14,7 +14,11 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const message = inject(NzMessageService);
   return next(req).pipe(
     catchError((error: unknown) => {
-      if (error instanceof HttpErrorResponse && isApiUrl(req.url)) {
+      if (
+        error instanceof HttpErrorResponse &&
+        isApiUrl(req.url) &&
+        !req.context.get(SKIP_ERROR_TOAST)
+      ) {
         const apiError = toApiError(error);
         if (apiError.fieldErrors.length === 0) {
           message.error(apiError.message);

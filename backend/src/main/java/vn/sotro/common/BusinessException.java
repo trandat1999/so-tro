@@ -14,6 +14,21 @@ public class BusinessException extends RuntimeException {
 		this.code = code;
 	}
 
+	/** Không tìm thấy, hoặc tài nguyên thuộc chủ trọ khác (không tiết lộ là có tồn tại hay không). */
+	public static BusinessException notFound(String code, String message) {
+		return new BusinessException(HttpStatus.NOT_FOUND, code, message);
+	}
+
+	/** Xung đột với dữ liệu hiện có (trùng mã, đang được sử dụng...). */
+	public static BusinessException conflict(String code, String message) {
+		return new BusinessException(HttpStatus.CONFLICT, code, message);
+	}
+
+	/** Dữ liệu gửi lên vi phạm quy tắc nghiệp vụ. */
+	public static BusinessException badRequest(String code, String message) {
+		return new BusinessException(HttpStatus.BAD_REQUEST, code, message);
+	}
+
 	public HttpStatus getStatus() {
 		return status;
 	}

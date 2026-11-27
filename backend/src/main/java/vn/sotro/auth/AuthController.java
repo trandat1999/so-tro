@@ -3,8 +3,6 @@ package vn.sotro.auth;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -42,8 +40,8 @@ public class AuthController {
 	}
 
 	@GetMapping("/me")
-	OwnerResponse me(@AuthenticationPrincipal Jwt jwt) {
-		return authService.currentOwner(CurrentOwner.idOf(jwt));
+	OwnerResponse me(@CurrentOwnerId Long ownerId) {
+		return authService.currentOwner(ownerId);
 	}
 
 }

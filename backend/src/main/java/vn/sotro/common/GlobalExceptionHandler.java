@@ -3,6 +3,7 @@ package vn.sotro.common;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -11,6 +12,7 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /** Chuyển mọi lỗi về cùng một định dạng {@link ApiError}. Không ghi dữ liệu nhạy cảm vào log. */
 @RestControllerAdvice
@@ -36,6 +38,20 @@ public class GlobalExceptionHandler {
 	ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException ex) {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST)
 				.body(ApiError.of("MALFORMED_REQUEST", "Nội dung yêu cầu không đúng định dạng"));
+	}
+
+	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
+	ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+				.body(ApiError.of("INVALID_PARAMETER", "Tham số \"" + ex.getName() + "\" không hợp lệ"));
+	}
+
+	/** Lưới an toàn cho xung đột ghi đồng thời (ràng buộc unique, khóa ngoại) mà service chưa kiểm tra trước. */
+	@ExceptionHandler(DataIntegrityViolationException.class)
+	ResponseEntity<ApiError> handleDataIntegrity(DataIntegrityViolationException ex) {
+		log.warn("Vi phạm ràng buộc dữ liệu: {}", ex.getClass().getSimpleName());
+		return ResponseEntity.status(HttpStatus.CONFLICT)
+				.body(ApiError.of("DATA_CONFLICT", "Dữ liệu bị trùng hoặc đang được sử dụng ở nơi khác"));
 	}
 
 	@ExceptionHandler(Exception.class)

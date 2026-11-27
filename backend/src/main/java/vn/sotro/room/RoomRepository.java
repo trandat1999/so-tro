@@ -1,5 +1,7 @@
 package vn.sotro.room;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,5 +21,7 @@ public interface RoomRepository extends OwnerScopedRepository<Room> {
 	boolean existsByPropertyIdAndCodeAndIdNot(Long propertyId, String code, Long id);
 
 	boolean existsByOwnerIdAndPropertyId(Long ownerId, Long propertyId);
+
+	List<Room> findByOwnerIdAndIdIn(Long ownerId, Collection<Long> ids);
 
 }

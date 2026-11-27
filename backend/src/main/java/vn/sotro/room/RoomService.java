@@ -1,5 +1,10 @@
 package vn.sotro.room;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -17,10 +22,43 @@ public class RoomService {
 
 	private final RoomRepository rooms;
 	private final PropertyService properties;
+	private final List<RoomDeletionGuard> deletionGuards;
 
-	public RoomService(RoomRepository rooms, PropertyService properties) {
+	public RoomService(RoomRepository rooms, PropertyService properties, List<RoomDeletionGuard> deletionGuards) {
 		this.rooms = rooms;
 		this.properties = properties;
+		this.deletionGuards = deletionGuards;
+	}
+
+	/** Lấy phòng thuộc chủ trọ (không cần biết cơ sở), hoặc ném 404. Dùng cho feature hợp đồng. */
+	public Room requireOwned(Long ownerId, Long roomId) {
+		return rooms.findByIdAndOwnerId(roomId, ownerId)
+				.orElseThrow(() -> BusinessException.notFound("ROOM_NOT_FOUND", "Không tìm thấy phòng"));
+	}
+
+	/** Lấy nhiều phòng cùng lúc theo id. Id không thuộc chủ trọ sẽ không xuất hiện trong kết quả. */
+	public Map<Long, Room> findOwnedByIds(Long ownerId, Collection<Long> ids) {
+		if (ids.isEmpty()) {
+			return Map.of();
+		}
+		return rooms.findByOwnerIdAndIdIn(ownerId, ids).stream()
+				.collect(Collectors.toMap(Room::getId, Function.identity()));
+	}
+
+	/** Đặt phòng sang "đang ở" khi có hợp đồng mới. Chỉ phòng trống mới được cho thuê. */
+	@Transactional
+	public void occupy(Room room) {
+		if (room.getStatus() != RoomStatus.EMPTY) {
+			throw BusinessException.conflict("ROOM_NOT_EMPTY",
+					"Phòng " + room.getCode() + " đang không trống, không thể cho thuê");
+		}
+		room.changeStatus(RoomStatus.OCCUPIED);
+	}
+
+	/** Trả phòng về "trống" khi hợp đồng kết thúc hoặc bị xóa. */
+	@Transactional
+	public void vacate(Room room) {
+		room.changeStatus(RoomStatus.EMPTY);
 	}
 
 	public PageResponse<RoomResponse> list(Long ownerId, Long propertyId, RoomStatus status, Pageable pageable) {
@@ -66,6 +104,7 @@ public class RoomService {
 		if (room.isOccupied()) {
 			throw BusinessException.conflict("ROOM_OCCUPIED", "Phòng đang có người ở, không thể xóa");
 		}
+		deletionGuards.forEach(guard -> guard.assertDeletable(ownerId, roomId));
 		rooms.delete(room);
 	}
 

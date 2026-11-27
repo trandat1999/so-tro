@@ -1,0 +1,44 @@
+<header class="shell-header">
+  <h1 class="shell-title">Sổ Trọ</h1>
+  @if (store.properties().length > 0) {
+    <nz-select
+      class="shell-property"
+      nzSize="large"
+      aria-label="Chọn cơ sở"
+      [ngModel]="store.currentId()"
+      (ngModelChange)="store.select($event)"
+    >
+      @for (property of store.properties(); track property.id) {
+        <nz-option [nzValue]="property.id" [nzLabel]="property.name" />
+      }
+    </nz-select>
+  }
+  <button nz-button nzSize="large" type="button" aria-label="Đăng xuất" (click)="logout()">
+    <nz-icon nzType="logout" />
+    <span class="shell-logout-text">Đăng xuất</span>
+  </button>
+</header>
+
+<main class="shell-main">
+  @if (store.loaded()) {
+    <router-outlet />
+  } @else if (loadFailed()) {
+    <nz-alert nzType="error" nzShowIcon nzMessage="Không tải được dữ liệu" />
+    <button nz-button nzType="primary" nzSize="large" class="shell-retry" (click)="load()">
+      Thử lại
+    </button>
+  } @else {
+    <div class="shell-loading"><nz-spin nzSize="large" nzTip="Đang tải..." /></div>
+  }
+</main>
+
+<nav class="shell-nav" aria-label="Menu chính">
+  <a class="shell-nav-item" [routerLink]="paths.rooms" routerLinkActive="active">
+    <nz-icon nzType="appstore" />
+    <span>Phòng</span>
+  </a>
+  <a class="shell-nav-item" [routerLink]="paths.settings" routerLinkActive="active">
+    <nz-icon nzType="setting" />
+    <span>Cài đặt</span>
+  </a>
+</nav>

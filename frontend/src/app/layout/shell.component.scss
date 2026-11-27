@@ -1,0 +1,87 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  background: #f5f7fa;
+}
+
+.shell-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+}
+
+.shell-title {
+  margin: 0;
+  font-size: 22px;
+  color: #1677ff;
+}
+
+.shell-property {
+  flex: 1;
+  min-width: 0;
+}
+
+// Header không có select (chưa có cơ sở): đẩy nút đăng xuất sang phải.
+.shell-title + button {
+  margin-left: auto;
+}
+
+.shell-main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px 12px 88px;
+}
+
+.shell-loading {
+  display: flex;
+  justify-content: center;
+  padding: 64px 0;
+}
+
+.shell-retry {
+  margin-top: 16px;
+}
+
+.shell-nav {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  display: flex;
+  background: #fff;
+  box-shadow: 0 -1px 4px rgba(0, 0, 0, 0.1);
+}
+
+.shell-nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 0;
+  font-size: 16px;
+  color: #595959;
+
+  nz-icon {
+    font-size: 24px;
+  }
+
+  &.active {
+    color: #1677ff;
+    font-weight: 600;
+  }
+}
+
+// Màn hình rất hẹp: chỉ hiện icon đăng xuất để dành chỗ cho ô chọn cơ sở.
+@media (max-width: 480px) {
+  .shell-logout-text {
+    display: none;
+  }
+}

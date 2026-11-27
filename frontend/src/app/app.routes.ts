@@ -1,3 +1,23 @@
 import { Routes } from '@angular/router';
+import { authGuard, guestGuard } from './core/auth/auth.guard';
 
-export const routes: Routes = [];
+// Mọi màn hình nạp lười (lazy) để lần mở đầu tiên trên điện thoại nhẹ và nhanh.
+export const routes: Routes = [
+  {
+    path: 'dang-nhap',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/login.page').then((m) => m.LoginPage),
+  },
+  {
+    path: 'dang-ky',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/register.page').then((m) => m.RegisterPage),
+  },
+  {
+    path: '',
+    canActivate: [authGuard],
+    loadComponent: () => import('./layout/shell.component').then((m) => m.ShellComponent),
+    children: [{ path: '', pathMatch: 'full', redirectTo: 'phong' }],
+  },
+  { path: '**', redirectTo: '' },
+];

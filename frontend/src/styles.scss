@@ -1,1 +1,17 @@
-/* You can add global styles to this file, and also import other style files */
+/* Kiểu toàn cục. Giao diện dùng ng-zorro-antd; ưu tiên chữ to, tương phản cao cho chủ trọ lớn tuổi. */
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  font-size: 16px;
+}
+
+body {
+  background: #f5f7fa;
+  color: #1f1f1f;
+  -webkit-text-size-adjust: 100%;
+}
+
+a {
+  text-decoration: none;
+}

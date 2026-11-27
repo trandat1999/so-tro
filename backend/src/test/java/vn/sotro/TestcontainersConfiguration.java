@@ -11,7 +11,7 @@ import org.testcontainers.utility.DockerImageName;
  * Phiên bản image khớp với docker-compose.yml.
  */
 @TestConfiguration(proxyBeanMethods = false)
-class TestcontainersConfiguration {
+public class TestcontainersConfiguration {
 
 	@Bean
 	@ServiceConnection

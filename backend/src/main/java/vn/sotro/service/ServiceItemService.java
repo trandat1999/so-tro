@@ -1,7 +1,11 @@
 package vn.sotro.service;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.sotro.common.BusinessException;
@@ -20,10 +24,29 @@ public class ServiceItemService {
 
 	private final ServiceItemRepository services;
 	private final PropertyService properties;
+	private final List<ServiceDeletionGuard> deletionGuards;
 
-	public ServiceItemService(ServiceItemRepository services, PropertyService properties) {
+	public ServiceItemService(ServiceItemRepository services, PropertyService properties,
+			List<ServiceDeletionGuard> deletionGuards) {
 		this.services = services;
 		this.properties = properties;
+		this.deletionGuards = deletionGuards;
+	}
+
+	/** Dịch vụ điện và nước của cơ sở (dùng để nhập chỉ số). */
+	public List<ServiceItem> findMeteredByProperty(Long ownerId, Long propertyId) {
+		return services.findByOwnerIdAndPropertyIdOrderByIdAsc(ownerId, propertyId).stream()
+				.filter(item -> item.getType().isMetered())
+				.toList();
+	}
+
+	/** Lấy dịch vụ thuộc chủ trọ theo id. Id không thuộc chủ trọ sẽ không xuất hiện trong kết quả. */
+	public Map<Long, ServiceItem> findOwnedByIds(Long ownerId, Collection<Long> ids) {
+		if (ids.isEmpty()) {
+			return Map.of();
+		}
+		return services.findByOwnerIdAndIdIn(ownerId, ids).stream()
+				.collect(Collectors.toMap(ServiceItem::getId, Function.identity()));
 	}
 
 	public List<ServiceResponse> list(Long ownerId, Long propertyId) {
@@ -66,7 +89,9 @@ public class ServiceItemService {
 
 	@Transactional
 	public void delete(Long ownerId, Long serviceId) {
-		services.delete(requireService(ownerId, serviceId));
+		ServiceItem item = requireService(ownerId, serviceId);
+		deletionGuards.forEach(guard -> guard.assertDeletable(ownerId, serviceId));
+		services.delete(item);
 	}
 
 	/** Tạo dịch vụ điện và nước mặc định cho cơ sở mới. */

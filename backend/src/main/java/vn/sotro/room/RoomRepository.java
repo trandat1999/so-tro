@@ -24,4 +24,6 @@ public interface RoomRepository extends OwnerScopedRepository<Room> {
 
 	List<Room> findByOwnerIdAndIdIn(Long ownerId, Collection<Long> ids);
 
+	List<Room> findAllByOwnerIdAndPropertyIdOrderByFloorAscCodeAsc(Long ownerId, Long propertyId);
+
 }

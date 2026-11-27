@@ -36,6 +36,12 @@ public class RoomService {
 				.orElseThrow(() -> BusinessException.notFound("ROOM_NOT_FOUND", "Không tìm thấy phòng"));
 	}
 
+	/** Toàn bộ phòng của cơ sở, không phân trang (chủ trọ nhỏ có 5-50 phòng). Dùng cho bảng nhập chỉ số. */
+	public List<Room> listAll(Long ownerId, Long propertyId) {
+		properties.requireOwned(ownerId, propertyId);
+		return rooms.findAllByOwnerIdAndPropertyIdOrderByFloorAscCodeAsc(ownerId, propertyId);
+	}
+
 	/** Lấy nhiều phòng cùng lúc theo id. Id không thuộc chủ trọ sẽ không xuất hiện trong kết quả. */
 	public Map<Long, Room> findOwnedByIds(Long ownerId, Collection<Long> ids) {
 		if (ids.isEmpty()) {

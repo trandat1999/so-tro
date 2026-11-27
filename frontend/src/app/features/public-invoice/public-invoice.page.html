@@ -1,0 +1,224 @@
+<main class="page">
+  <header class="brand">
+    <span class="brand-name">Sổ Trọ</span>
+    <span class="brand-sub">Hóa đơn tiền trọ</span>
+  </header>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="skeleton" role="status" aria-label="Đang tải hóa đơn">
+        <div class="skeleton-block tall"></div>
+        <div class="skeleton-block"></div>
+        <div class="skeleton-block"></div>
+        <div class="skeleton-block tall"></div>
+      </div>
+    }
+    @case ('notFound') {
+      <section class="card message" role="alert">
+        <h1 class="message-title">Hóa đơn không tồn tại hoặc đã bị xóa</h1>
+        <p class="message-text">
+          Vui lòng kiểm tra lại đường dẫn hoặc liên hệ chủ trọ để nhận đường dẫn mới.
+        </p>
+      </section>
+    }
+    @case ('rateLimited') {
+      <section class="card message" role="alert">
+        <h1 class="message-title">Bạn mở trang quá nhiều lần</h1>
+        <p class="message-text">Vui lòng đợi một lát rồi thử lại.</p>
+        <button nz-button nzType="primary" nzSize="large" nzBlock type="button" (click)="reload()">
+          Thử lại
+        </button>
+      </section>
+    }
+    @case ('error') {
+      <section class="card message" role="alert">
+        <h1 class="message-title">Không tải được hóa đơn</h1>
+        <p class="message-text">Vui lòng kiểm tra mạng và thử lại.</p>
+        <button nz-button nzType="primary" nzSize="large" nzBlock type="button" (click)="reload()">
+          Thử lại
+        </button>
+      </section>
+    }
+    @case ('ready') {
+      @if (invoice(); as inv) {
+        <section class="card">
+          <div class="head">
+            <h1 class="room">Phòng {{ inv.roomCode }}</h1>
+            <nz-tag class="status" [nzColor]="statusColors[inv.status]">{{
+              statusLabels[inv.status]
+            }}</nz-tag>
+          </div>
+          <div class="property">{{ inv.propertyName }}</div>
+          <div class="kv">
+            <span>Kỳ tính tiền</span><strong>{{ formatPeriod(inv.period) }}</strong>
+          </div>
+          @if (inv.billedTo) {
+            <div class="kv">
+              <span>Tính đến ngày</span><strong>{{ inv.billedTo | displayDate }}</strong>
+            </div>
+          }
+          @if (inv.dueDate) {
+            <div class="kv">
+              <span>Hạn thanh toán</span><strong>{{ inv.dueDate | displayDate }}</strong>
+            </div>
+          }
+        </section>
+
+        <section class="card">
+          <h2 class="card-title">Các khoản phải trả</h2>
+          @for (line of inv.lines; track $index) {
+            <div class="line" [class.debt]="line.type === 'DEBT'">
+              <div class="line-body">
+                <div class="line-type">{{ lineLabel(line) }}</div>
+                @if (line.description) {
+                  <div class="line-desc">{{ line.description }}</div>
+                }
+                @if (lineDetail(line); as detail) {
+                  <div class="line-desc">{{ detail }}</div>
+                }
+              </div>
+              <strong class="line-amount">{{ line.amount | vnd }}</strong>
+            </div>
+          }
+
+          <div class="totals">
+            <div class="total-row">
+              <span>Tổng tiền</span><strong class="total-value">{{ inv.totalAmount | vnd }}</strong>
+            </div>
+            <div class="total-row">
+              <span>Đã thanh toán</span
+              ><strong class="total-value">{{ inv.paidAmount | vnd }}</strong>
+            </div>
+            @if (!inv.carriedOver) {
+              <div class="total-row owe" [class.paid]="inv.outstandingAmount <= 0">
+                <span>Còn phải trả</span>
+                <strong class="owe-value">{{ inv.outstandingAmount | vnd }}</strong>
+              </div>
+            }
+          </div>
+        </section>
+
+        @if (inv.carriedOver) {
+          <section class="card notice" role="status">
+            <h2 class="card-title">Công nợ đã được chuyển</h2>
+            <p class="notice-text">
+              Công nợ đã chuyển sang hóa đơn {{ formatPeriod(inv.carriedToPeriod) || 'kỳ sau' }}.
+              Vui lòng thanh toán ở hóa đơn mới nhất, không cần chuyển khoản cho hóa đơn này.
+            </p>
+          </section>
+        } @else if (needsPayment()) {
+          <section class="card pay">
+            <h2 class="card-title">Chuyển khoản</h2>
+            @if (inv.bank; as bank) {
+              @if (bank.bankName) {
+                <div class="kv">
+                  <span>Ngân hàng</span><strong>{{ bank.bankName }}</strong>
+                </div>
+              }
+              @if (bank.bankAccount; as account) {
+                <div class="copy-row">
+                  <div class="copy-body">
+                    <span class="copy-label">Số tài khoản</span>
+                    <strong class="copy-value account">{{ account }}</strong>
+                  </div>
+                  <button
+                    nz-button
+                    nzSize="large"
+                    type="button"
+                    aria-label="Sao chép số tài khoản"
+                    (click)="copyAccount(account)"
+                  >
+                    <nz-icon nzType="copy" /> Chép
+                  </button>
+                </div>
+              }
+              @if (bank.bankAccountName) {
+                <div class="kv">
+                  <span>Chủ tài khoản</span><strong>{{ bank.bankAccountName }}</strong>
+                </div>
+              }
+            } @else {
+              <p class="notice-text">
+                Chủ trọ chưa cập nhật tài khoản ngân hàng. Vui lòng liên hệ chủ trọ để thanh toán.
+              </p>
+            }
+
+            @if (inv.transferContent; as content) {
+              <div class="copy-row">
+                <div class="copy-body">
+                  <span class="copy-label">Nội dung chuyển khoản</span>
+                  <strong class="copy-value content">{{ content }}</strong>
+                </div>
+                <button
+                  nz-button
+                  nzSize="large"
+                  type="button"
+                  aria-label="Sao chép nội dung chuyển khoản"
+                  (click)="copyContent(content)"
+                >
+                  <nz-icon nzType="copy" /> Chép
+                </button>
+              </div>
+            }
+
+            <div class="qr">
+              @if (qrUrl() && !qrFailed()) {
+                <img
+                  class="qr-image"
+                  [src]="qrUrl()"
+                  [alt]="'Mã QR chuyển khoản tiền trọ phòng ' + inv.roomCode"
+                  width="280"
+                  height="280"
+                  (error)="onQrError()"
+                />
+                <p class="qr-hint">Mở app ngân hàng và quét mã để chuyển đúng số tiền.</p>
+              } @else {
+                <p class="qr-missing">
+                  Chưa có mã QR. Bạn vui lòng chuyển khoản theo thông tin ở trên.
+                </p>
+              }
+            </div>
+          </section>
+        } @else {
+          <section class="card paid-card" role="status">
+            <h2 class="card-title">Đã thanh toán đủ</h2>
+            <p class="notice-text">Cảm ơn bạn đã thanh toán đầy đủ hóa đơn này.</p>
+          </section>
+        }
+
+        @if (inv.payments.length > 0) {
+          <section class="card">
+            <h2 class="card-title">Các lần đã thanh toán</h2>
+            @for (payment of inv.payments; track $index) {
+              <div class="payment">
+                <div>
+                  <div class="payment-amount">{{ payment.amount | vnd }}</div>
+                  <div class="line-desc">
+                    {{ methodLabels[payment.method] }} · {{ formatDateTime(payment.paidAt) }}
+                  </div>
+                </div>
+              </div>
+            }
+          </section>
+        }
+
+        <section class="share">
+          <button
+            nz-button
+            nzType="primary"
+            nzSize="large"
+            nzBlock
+            type="button"
+            class="share-main"
+            (click)="shareInvoice(inv)"
+          >
+            <nz-icon nzType="share-alt" /> Chia sẻ qua Zalo
+          </button>
+          <button nz-button nzSize="large" nzBlock type="button" (click)="copyLink()">
+            <nz-icon nzType="copy" /> Sao chép đường dẫn
+          </button>
+        </section>
+      }
+    }
+  }
+</main>

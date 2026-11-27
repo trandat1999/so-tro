@@ -54,6 +54,13 @@ describe('authInterceptor', () => {
     req.flush({});
   });
 
+  it('does not attach a token to the public invoice endpoint', () => {
+    http.get('/api/v1/public/invoices/tok').subscribe();
+    const req = backend.expectOne('/api/v1/public/invoices/tok');
+    expect(req.request.headers.has('Authorization')).toBe(false);
+    req.flush({});
+  });
+
   it('refreshes once on 401 and retries the request with the new token', () => {
     let result: unknown;
     http.get('/api/v1/properties').subscribe((value) => (result = value));

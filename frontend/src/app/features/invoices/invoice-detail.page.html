@@ -78,6 +78,19 @@
     } @else {
       <p class="paid-note">Hóa đơn đã thu đủ.</p>
     }
+
+    @if (inv.publicToken) {
+      <button
+        nz-button
+        nzSize="large"
+        nzBlock
+        class="share"
+        type="button"
+        (click)="shareInvoice(inv)"
+      >
+        <nz-icon nzType="share-alt" /> Chia sẻ hóa đơn
+      </button>
+    }
   </section>
 
   <section class="panel" [class.dim]="loading()">

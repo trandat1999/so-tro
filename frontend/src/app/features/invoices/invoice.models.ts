@@ -63,6 +63,10 @@ export interface InvoiceDetail {
   /** Ngày kết thúc kỳ: cuối tháng, hoặc ngày trả phòng. */
   billedTo: string | null;
   publicToken: string | null;
+  /** Công nợ đã chuyển sang hóa đơn kỳ sau: hóa đơn này không thu thêm được. */
+  carriedOver: boolean;
+  /** Kỳ (YYYY-MM) của hóa đơn nhận khoản nợ; null nếu chưa chuyển. */
+  carriedToPeriod: string | null;
   lines: InvoiceLine[];
 }
 

@@ -8,6 +8,9 @@ import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTagModule } from 'ng-zorro-antd/tag';
 import { firstValueFrom } from 'rxjs';
 import { APP_PATHS } from '../../core/app-paths';
+import { ShareService } from '../../shared/share/share.service';
+import { invoiceSharePayload } from '../../shared/share/invoice-share';
+import { publicInvoiceUrl } from '../../shared/share/share';
 import { DisplayDatePipe } from '../../shared/date/display-date.pipe';
 import { formatDisplayDateTime } from '../../shared/date/dates';
 import { formatPeriod } from '../../shared/date/period';
@@ -46,6 +49,7 @@ export class InvoiceDetailPage implements OnInit {
   private readonly dialogs = inject(DialogService);
   private readonly confirm = inject(ConfirmService);
   private readonly message = inject(NzMessageService);
+  private readonly sharing = inject(ShareService);
 
   private readonly invoiceId = Number(this.route.snapshot.paramMap.get('id'));
 
@@ -85,6 +89,13 @@ export class InvoiceDetailPage implements OnInit {
     if (!payment) return;
     this.message.success(`Đã ghi nhận thu ${formatVnd(payment.amount)}`);
     await this.load();
+  }
+
+  /** Chia sẻ đường dẫn công khai của hóa đơn cho khách (Zalo qua Web Share, hoặc sao chép đường dẫn). */
+  protected shareInvoice(invoice: InvoiceDetail): void {
+    if (!invoice.publicToken) return;
+    const url = publicInvoiceUrl(location.origin, invoice.publicToken);
+    void this.sharing.share(invoiceSharePayload(invoice, url));
   }
 
   /** Lần trừ cọc do hệ thống ghi khi trả phòng: không có nút xóa (backend cũng từ chối). */

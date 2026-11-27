@@ -28,3 +28,8 @@ export function editContractPath(contractId: number): string {
 export function invoiceDetailPath(invoiceId: number): string {
   return `${APP_PATHS.invoices}/${invoiceId}`;
 }
+
+/** Đường dẫn công khai để gửi cho khách thuê xem hóa đơn: {origin}/xem-hoa-don/{token}. */
+export function publicInvoicePath(token: string): string {
+  return `/xem-hoa-don/${encodeURIComponent(token)}`;
+}

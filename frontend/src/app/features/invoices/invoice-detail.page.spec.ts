@@ -147,6 +147,20 @@ describe('InvoiceDetailPage', () => {
     backend.verify();
   });
 
+  it('shares the public invoice link built from the public token', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    const el = await render(INVOICE, []);
+
+    el.querySelector<HTMLButtonElement>('button.share')!.click();
+    await fixture.whenStable();
+
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(share.mock.calls[0][0].url).toBe(`${location.origin}/xem-hoa-don/abc`);
+    expect(share.mock.calls[0][0].text).toContain('Còn phải trả: 1.437.500đ');
+    delete (navigator as unknown as Record<string, unknown>)['share'];
+  });
+
   it('hides the payment button and says so when the invoice is fully paid', async () => {
     const el = await render(
       { ...INVOICE, paidAmount: 2437500, outstanding: 0, status: 'PAID' },

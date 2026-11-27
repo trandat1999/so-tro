@@ -12,13 +12,14 @@ export const API_BASE = '/api/v1';
  */
 export const SKIP_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
 
-const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh'];
+// /public/: endpoint khách thuê xem hóa đơn, không cần đăng nhập nên không gắn Bearer và không refresh.
+const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/public/'];
 
 export function isApiUrl(url: string): boolean {
   return url.startsWith(`${API_BASE}/`);
 }
 
-/** Các endpoint đăng nhập/đăng ký/làm mới token: không gắn Bearer và không tự refresh khi lỗi 401. */
+/** Các endpoint công khai (đăng nhập/đăng ký/làm mới token, hóa đơn công khai): không gắn Bearer và không tự refresh khi lỗi 401. */
 export function isPublicAuthUrl(url: string): boolean {
   return PUBLIC_AUTH_PATHS.some((path) => url.startsWith(`${API_BASE}${path}`));
 }

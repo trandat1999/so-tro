@@ -14,6 +14,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/register.page').then((m) => m.RegisterPage),
   },
   {
+    // Trang công khai cho khách thuê: ngoài authGuard và ngoài khung chủ trọ (không menu, không đăng nhập).
+    path: 'xem-hoa-don/:token',
+    loadComponent: () =>
+      import('./features/public-invoice/public-invoice.page').then((m) => m.PublicInvoicePage),
+  },
+  {
     path: '',
     canActivate: [authGuard],
     loadComponent: () => import('./layout/shell.component').then((m) => m.ShellComponent),

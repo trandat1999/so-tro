@@ -1,0 +1,289 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  background: #f5f7fa;
+}
+
+.page {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 12px 12px 32px;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 4px 4px 12px;
+}
+
+.brand-name {
+  font-size: 22px;
+  font-weight: 700;
+  color: #1565c0;
+}
+
+.brand-sub {
+  font-size: 16px;
+  color: #595959;
+}
+
+.card {
+  margin-bottom: 12px;
+  padding: 16px;
+  background: #fff;
+  border-radius: 12px;
+}
+
+.card-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.room {
+  margin: 0;
+  font-size: 28px;
+}
+
+.status {
+  margin: 0;
+  padding: 4px 12px;
+  font-size: 16px;
+}
+
+.property {
+  margin-bottom: 8px;
+  font-size: 18px;
+  color: #595959;
+}
+
+.kv {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 8px 0;
+  font-size: 18px;
+  border-top: 1px solid #f0f0f0;
+
+  span {
+    color: #595959;
+  }
+
+  strong {
+    text-align: right;
+  }
+}
+
+.line {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid #f0f0f0;
+
+  &.debt {
+    margin: 0 -8px;
+    padding-right: 8px;
+    padding-left: 8px;
+    background: #fff7e6;
+  }
+}
+
+.line-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.line-type {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.line-desc {
+  font-size: 16px;
+  color: #595959;
+}
+
+.line-amount {
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.totals {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 2px solid #d9d9d9;
+}
+
+.total-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 4px 0;
+  font-size: 18px;
+
+  &.owe {
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px dashed #d9d9d9;
+  }
+}
+
+.total-value {
+  font-size: 22px;
+}
+
+.owe-value {
+  font-size: 30px;
+  color: #cf1322;
+}
+
+.owe.paid .owe-value {
+  color: #389e0d;
+}
+
+.notice {
+  background: #fff7e6;
+  border: 1px solid #ffd591;
+}
+
+.paid-card {
+  background: #f6ffed;
+  border: 1px solid #b7eb8f;
+}
+
+.notice-text {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.copy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid #f0f0f0;
+}
+
+.copy-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.copy-label {
+  display: block;
+  font-size: 16px;
+  color: #595959;
+}
+
+.copy-value {
+  display: block;
+  font-size: 22px;
+  word-break: break-all;
+
+  &.content {
+    font-size: 19px;
+  }
+}
+
+.qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 12px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.qr-image {
+  width: 100%;
+  max-width: 280px;
+  height: auto;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+}
+
+.qr-hint,
+.qr-missing {
+  margin: 8px 0 0;
+  font-size: 16px;
+  text-align: center;
+  color: #595959;
+}
+
+.payment {
+  padding: 8px 0;
+  border-top: 1px solid #f0f0f0;
+}
+
+.payment-amount {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.share {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.share-main {
+  height: 52px;
+  font-size: 18px;
+}
+
+.message {
+  text-align: center;
+
+  .message-title {
+    margin: 0 0 8px;
+    font-size: 22px;
+  }
+
+  .message-text {
+    margin: 0 0 16px;
+    font-size: 18px;
+    color: #595959;
+  }
+}
+
+// Khung chờ nhẹ bằng CSS thuần để trang khách thuê tải nhanh, không phải nạp thêm thư viện.
+.skeleton-block {
+  height: 96px;
+  margin-bottom: 12px;
+  background: linear-gradient(90deg, #ececec 25%, #f6f6f6 50%, #ececec 75%);
+  background-size: 200% 100%;
+  border-radius: 12px;
+  animation: shimmer 1.4s infinite linear;
+
+  &.tall {
+    height: 160px;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-block {
+    animation: none;
+  }
+}

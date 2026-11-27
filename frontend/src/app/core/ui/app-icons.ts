@@ -4,6 +4,7 @@ import {
   ArrowLeftOutline,
   CalendarOutline,
   CloseCircleFill,
+  CopyOutline,
   DeleteOutline,
   DoubleLeftOutline,
   DoubleRightOutline,
@@ -16,6 +17,7 @@ import {
   PlusOutline,
   RightOutline,
   SettingOutline,
+  ShareAltOutline,
   TeamOutline,
   ThunderboltOutline,
 } from '@ant-design/icons-angular/icons';
@@ -29,6 +31,7 @@ export const APP_ICONS: IconDefinition[] = [
   ArrowLeftOutline,
   CalendarOutline,
   CloseCircleFill,
+  CopyOutline,
   DeleteOutline,
   DoubleLeftOutline,
   DoubleRightOutline,
@@ -41,6 +44,7 @@ export const APP_ICONS: IconDefinition[] = [
   PlusOutline,
   RightOutline,
   SettingOutline,
+  ShareAltOutline,
   TeamOutline,
   ThunderboltOutline,
 ];

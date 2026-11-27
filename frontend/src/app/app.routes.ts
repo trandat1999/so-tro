@@ -17,7 +17,18 @@ export const routes: Routes = [
     path: '',
     canActivate: [authGuard],
     loadComponent: () => import('./layout/shell.component').then((m) => m.ShellComponent),
-    children: [{ path: '', pathMatch: 'full', redirectTo: 'phong' }],
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'phong' },
+      {
+        path: 'phong',
+        loadComponent: () => import('./features/rooms/rooms.page').then((m) => m.RoomsPage),
+      },
+      {
+        path: 'cai-dat',
+        loadComponent: () =>
+          import('./features/settings/settings.page').then((m) => m.SettingsPage),
+      },
+    ],
   },
   { path: '**', redirectTo: '' },
 ];

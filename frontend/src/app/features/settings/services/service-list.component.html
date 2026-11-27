@@ -1,0 +1,62 @@
+<section class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Dịch vụ và đơn giá</h2>
+    @if (store.current()) {
+      <button nz-button nzType="primary" nzSize="large" type="button" (click)="add()">
+        <nz-icon nzType="plus" /> Thêm dịch vụ
+      </button>
+    }
+  </div>
+
+  @if (!store.current()) {
+    <p class="panel-empty">Hãy thêm cơ sở trước, sau đó bạn sẽ đặt đơn giá điện, nước ở đây.</p>
+  } @else {
+    <p class="panel-empty">
+      Áp dụng cho: <strong>{{ store.current()?.name }}</strong>
+    </p>
+
+    @if (loading() && services().length === 0) {
+      <div class="center"><nz-spin nzSize="large" /></div>
+    } @else if (loadFailed()) {
+      <nz-alert nzType="error" nzShowIcon nzMessage="Không tải được danh sách dịch vụ" />
+      <button nz-button nzType="primary" nzSize="large" type="button" (click)="reload()">
+        Thử lại
+      </button>
+    } @else {
+      @for (service of services(); track service.id) {
+        <article class="row">
+          <div class="row-body">
+            <div class="row-title">
+              {{ service.name }}
+              <nz-tag>{{ typeLabels[service.type] }}</nz-tag>
+            </div>
+            <div class="row-line">{{ service.unitPrice | vnd }} / {{ service.unit }}</div>
+          </div>
+          <div class="row-actions">
+            <button
+              nz-button
+              nzSize="large"
+              type="button"
+              aria-label="Sửa dịch vụ"
+              (click)="edit(service)"
+            >
+              <nz-icon nzType="edit" /> Sửa giá
+            </button>
+            <button
+              nz-button
+              nzDanger
+              nzSize="large"
+              type="button"
+              aria-label="Xóa dịch vụ"
+              (click)="remove(service)"
+            >
+              <nz-icon nzType="delete" />
+            </button>
+          </div>
+        </article>
+      } @empty {
+        <p class="panel-empty">Chưa có dịch vụ nào.</p>
+      }
+    }
+  }
+</section>

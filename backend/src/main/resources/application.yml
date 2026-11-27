@@ -25,3 +25,10 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+
+app:
+  jwt:
+    # Bắt buộc đặt JWT_SECRET thật khi deploy (tối thiểu 32 byte). Giá trị dưới đây chỉ dùng cho dev.
+    secret: ${JWT_SECRET:dev-only-secret-change-me-before-deploy-32b}
+    access-token-ttl: 15m
+    refresh-token-ttl: 30d

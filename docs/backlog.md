@@ -44,3 +44,12 @@
 - [ ] **Chốt số điện nước:** chưa có chế độ ngoại tuyến hay lưu nháp.
 - [ ] **Kiểm tra tay chưa làm:** PAYMENT_EXCEEDS_DEBT và INVOICE_CARRIED_OVER từ backend (giao diện chặn trước nên chưa gặp), và dòng DEPOSIT thật (cần một ca trả phòng thật).
 - [ ] **Lỗi tải công nợ:** nếu GET /invoices/debts lỗi, interceptor vẫn hiện toast lỗi dù sơ đồ phòng vẫn dùng được. Nên giảm thành thông báo nhẹ.
+
+## Vận hành và triển khai (phát sinh từ giai đoạn 10)
+- [ ] **Theo dõi lỗi bên ngoài** (ví dụ Sentry): hiện chỉ xem log container, health check và cảnh báo thủ công.
+- [ ] **Cảnh báo khi backup hoặc offsite thất bại:** hiện không có thông báo tự động.
+- [ ] **Diễn tập khôi phục định kỳ tự động:** hiện chỉ diễn tập tay theo docs/deploy.md.
+- [ ] **CI build image Docker:** hiện build tay trên VPS hoặc máy phát triển.
+- [ ] **Rate limit Nginx theo IP:** nhiều người dùng sau cùng một NAT sẽ chia nhau hạn mức. Cân nhắc giới hạn theo tài khoản khi có đăng nhập.
+- [ ] **Cloudflare hoặc proxy phía trước:** nếu đặt sau proxy, phải cấu hình eal_ip trong Nginx, hiện chưa làm.
+- [ ] **Hash CSP inline:** khi nâng Angular phải tính lại hash script inline (có trong docs/deploy.md mục 10).

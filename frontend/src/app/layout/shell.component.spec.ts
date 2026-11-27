@@ -24,7 +24,7 @@ describe('ShellComponent', () => {
 
   afterEach(() => localStorage.clear());
 
-  it('shows the app name, logout button and the two main menu items once data is loaded', async () => {
+  it('shows the app name, logout button and the main menu items once data is loaded', async () => {
     const fixture = TestBed.createComponent(ShellComponent);
     fixture.detectChanges();
 
@@ -38,6 +38,6 @@ describe('ShellComponent', () => {
     expect(el.querySelector('h1')?.textContent).toContain('Sổ Trọ');
     expect(el.querySelector('button[aria-label="Đăng xuất"]')).not.toBeNull();
     const menu = [...el.querySelectorAll('.shell-nav-item')].map((e) => e.textContent?.trim());
-    expect(menu).toEqual(['Phòng', 'Cài đặt']);
+    expect(menu).toEqual(['Phòng', 'Khách thuê', 'Cài đặt']);
   });
 });

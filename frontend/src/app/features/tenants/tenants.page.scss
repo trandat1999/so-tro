@@ -1,0 +1,39 @@
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+}
+
+.search {
+  margin-bottom: 12px;
+}
+
+.center {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+}
+
+.retry {
+  margin-top: 16px;
+}
+
+.tappable {
+  cursor: pointer;
+}
+
+.dim {
+  opacity: 0.6;
+}
+
+.pager {
+  display: flex;
+  justify-content: center;
+}

@@ -1,13 +1,21 @@
 import { IconDefinition } from '@ant-design/icons-angular';
 import {
   AppstoreOutline,
+  ArrowLeftOutline,
+  CalendarOutline,
+  CloseCircleFill,
   DeleteOutline,
+  DoubleLeftOutline,
+  DoubleRightOutline,
   EditOutline,
   EyeInvisibleOutline,
   EyeOutline,
+  LeftOutline,
   LogoutOutline,
   PlusOutline,
+  RightOutline,
   SettingOutline,
+  TeamOutline,
 } from '@ant-design/icons-angular/icons';
 
 /**
@@ -16,11 +24,19 @@ import {
  */
 export const APP_ICONS: IconDefinition[] = [
   AppstoreOutline,
+  ArrowLeftOutline,
+  CalendarOutline,
+  CloseCircleFill,
   DeleteOutline,
+  DoubleLeftOutline,
+  DoubleRightOutline,
   EditOutline,
   EyeInvisibleOutline,
   EyeOutline,
+  LeftOutline,
   LogoutOutline,
   PlusOutline,
+  RightOutline,
   SettingOutline,
+  TeamOutline,
 ];

@@ -3,5 +3,20 @@ export const APP_PATHS = {
   login: '/dang-nhap',
   register: '/dang-ky',
   rooms: '/phong',
+  tenants: '/khach-thue',
   settings: '/cai-dat',
 } as const;
+
+/** Chi tiết một phòng: /co-so/:propertyId/phong/:roomId */
+export function roomDetailPath(propertyId: number, roomId: number): string {
+  return `/co-so/${propertyId}/phong/${roomId}`;
+}
+
+/** Form tạo hợp đồng cho một phòng. propertyId để biết quay lại đúng trang chi tiết phòng. */
+export function newContractPath(): string {
+  return '/hop-dong/moi';
+}
+
+export function editContractPath(contractId: number): string {
+  return `/hop-dong/${contractId}/sua`;
+}

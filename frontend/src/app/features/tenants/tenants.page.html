@@ -1,0 +1,78 @@
+<div class="head">
+  <h2 class="title">Khách thuê</h2>
+  <button nz-button nzType="primary" nzSize="large" type="button" (click)="add()">
+    <nz-icon nzType="plus" /> Thêm khách
+  </button>
+</div>
+
+<input
+  nz-input
+  nzSize="large"
+  class="search"
+  type="search"
+  placeholder="Tìm theo tên hoặc số điện thoại"
+  aria-label="Tìm khách thuê"
+  autocomplete="off"
+  (input)="onSearch($any($event.target).value)"
+/>
+
+@if (loadFailed()) {
+  <nz-alert nzType="error" nzShowIcon nzMessage="Không tải được danh sách khách" />
+  <button nz-button nzType="primary" nzSize="large" class="retry" type="button" (click)="reload()">
+    Thử lại
+  </button>
+} @else if (loading() && tenants().length === 0) {
+  <div class="center"><nz-spin nzSize="large" nzTip="Đang tải..." /></div>
+} @else {
+  <section class="panel" [class.dim]="loading()">
+    @for (tenant of tenants(); track tenant.id) {
+      <article
+        class="row tappable"
+        tabindex="0"
+        (click)="edit(tenant)"
+        (keydown.enter)="edit(tenant)"
+      >
+        <div class="row-body">
+          <div class="row-title">{{ tenant.fullName }}</div>
+          <div class="row-line">
+            {{ tenant.phone || 'Chưa có số điện thoại' }}
+            @if (tenant.hometown) {
+              · {{ tenant.hometown }}
+            }
+          </div>
+        </div>
+        <div class="row-actions">
+          <button
+            nz-button
+            nzDanger
+            nzSize="large"
+            type="button"
+            aria-label="Xóa khách"
+            (click)="$event.stopPropagation(); remove(tenant)"
+          >
+            <nz-icon nzType="delete" />
+          </button>
+        </div>
+      </article>
+    } @empty {
+      <p class="panel-empty">
+        @if (query()) {
+          Không tìm thấy khách nào phù hợp.
+        } @else {
+          Chưa có khách thuê nào. Bấm "Thêm khách" để thêm khách đầu tiên.
+        }
+      </p>
+    }
+  </section>
+
+  @if (total() > pageSize) {
+    <nz-pagination
+      class="pager"
+      nzSimple
+      [nzPageIndex]="pageIndex()"
+      [nzPageSize]="pageSize"
+      [nzTotal]="total()"
+      (nzPageIndexChange)="changePage($event)"
+    />
+  }
+}

@@ -24,6 +24,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/rooms/rooms.page').then((m) => m.RoomsPage),
       },
       {
+        path: 'khach-thue',
+        loadComponent: () => import('./features/tenants/tenants.page').then((m) => m.TenantsPage),
+      },
+      {
         path: 'cai-dat',
         loadComponent: () =>
           import('./features/settings/settings.page').then((m) => m.SettingsPage),

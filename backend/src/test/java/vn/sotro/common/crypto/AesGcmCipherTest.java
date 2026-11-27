@@ -3,6 +3,7 @@ package vn.sotro.common.crypto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Base64;
 import org.junit.jupiter.api.Test;
 
 class AesGcmCipherTest {
@@ -37,10 +38,10 @@ class AesGcmCipherTest {
 
 	@Test
 	void tamperedCiphertextIsRejected() {
-		String encrypted = cipher.encrypt("001234567890");
-		char[] chars = encrypted.toCharArray();
-		chars[chars.length - 3] = chars[chars.length - 3] == 'A' ? 'B' : 'A';
-		String tampered = new String(chars);
+		// Lật một bit trong byte dữ liệu (không phải ký tự Base64 đệm, vì ký tự đó có thể chứa bit thừa).
+		byte[] payload = Base64.getDecoder().decode(cipher.encrypt("001234567890"));
+		payload[payload.length - 1] ^= 0x01;
+		String tampered = Base64.getEncoder().encodeToString(payload);
 
 		assertThatThrownBy(() -> cipher.decrypt(tampered)).isInstanceOf(IllegalStateException.class);
 	}

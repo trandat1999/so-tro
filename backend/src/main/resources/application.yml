@@ -27,6 +27,9 @@ spring:
     locations: classpath:db/migration
 
 app:
+  crypto:
+    # Bắt buộc đặt CRYPTO_KEY thật khi deploy (tối thiểu 32 ký tự). Giá trị dưới đây chỉ dùng cho dev.
+    key: ${CRYPTO_KEY:dev-only-crypto-key-change-before-deploy-32}
   jwt:
     # Bắt buộc đặt JWT_SECRET thật khi deploy (tối thiểu 32 byte). Giá trị dưới đây chỉ dùng cho dev.
     secret: ${JWT_SECRET:dev-only-secret-change-me-before-deploy-32b}

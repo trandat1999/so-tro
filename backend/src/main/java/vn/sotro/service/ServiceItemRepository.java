@@ -1,0 +1,16 @@
+package vn.sotro.service;
+
+import java.util.List;
+import vn.sotro.common.OwnerScopedRepository;
+
+public interface ServiceItemRepository extends OwnerScopedRepository<ServiceItem> {
+
+	List<ServiceItem> findByOwnerIdAndPropertyIdOrderByIdAsc(Long ownerId, Long propertyId);
+
+	boolean existsByPropertyIdAndName(Long propertyId, String name);
+
+	boolean existsByPropertyIdAndNameAndIdNot(Long propertyId, String name, Long id);
+
+	boolean existsByPropertyIdAndType(Long propertyId, ServiceType type);
+
+}

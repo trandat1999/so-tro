@@ -53,3 +53,8 @@
 - [ ] **Rate limit Nginx theo IP:** nhiều người dùng sau cùng một NAT sẽ chia nhau hạn mức. Cân nhắc giới hạn theo tài khoản khi có đăng nhập.
 - [ ] **Cloudflare hoặc proxy phía trước:** nếu đặt sau proxy, phải cấu hình eal_ip trong Nginx, hiện chưa làm.
 - [ ] **Hash CSP inline:** khi nâng Angular phải tính lại hash script inline (có trong docs/deploy.md mục 10).
+
+## Giai đoạn 8-9 (phát sinh từ backend)
+- [ ] **Xuất khai báo tạm trú dạng .xlsx:** CSV mở thẳng bằng Excel làm mất số 0 đầu của SĐT và CCCD. Hiện phải nhập bằng "From Text/CSV" và đặt cột là Text. Nên thêm xuất Excel thật.
+- [ ] **Ô chọn ngân hàng ở Cài đặt:** chọn từ danh sách (lưu BIN) thay vì gõ tên tay. Hiện tên gõ tay không khớp bảng BIN thì không có mã QR.
+- [ ] **Làm mới token đồng thời:** nếu hai tab cùng làm mới bằng một refresh token, tab đến sau bị coi là dùng lại và cả tài khoản bị đăng xuất. Frontend phải gom các yêu cầu làm mới thành một yêu cầu duy nhất.

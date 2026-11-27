@@ -70,6 +70,7 @@ so-tro/
 Tất cả bảng nghiệp vụ có `id`, `created_at`, `updated_at` và (trừ `owner`) có `owner_id`.
 
 - **owner**: id, name, phone (unique, dùng đăng nhập), password_hash
+- **refresh_token**: id, owner_id, token_hash (SHA-256, unique), expires_at, revoked_at. Hạ tầng đăng nhập, không phải bảng nghiệp vụ
 - **property** (cơ sở/dãy trọ): id, owner_id, name, address, bank_name, bank_account, bank_account_name
 - **room**: id, owner_id, property_id, code, floor, area, base_price, status (`EMPTY` / `OCCUPIED` / `MAINTENANCE`), note. Unique (property_id, code)
 - **service**: id, owner_id, property_id, name, type (`ELECTRIC` / `WATER` / `FIXED` / `PER_PERSON`), unit, unit_price. Ví dụ: điện 3.500đ/kWh, nước 20.000đ/m³ hoặc 100.000đ/người, rác 20.000đ/phòng, wifi, gửi xe
@@ -121,7 +122,7 @@ Tất cả bảng nghiệp vụ có `id`, `created_at`, `updated_at` và (trừ 
 
 ## 8. API (REST, prefix `/api/v1`)
 
-- Auth: `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`
+- Auth: `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me`
 - CRUD: `/properties`, `/properties/{id}/rooms`, `/services`, `/tenants`
 - Hợp đồng: `/contracts` (CRUD), `POST /contracts/{id}/end`
 - Chỉ số: `GET /meter-readings?propertyId=&period=`, `PUT /meter-readings/bulk`
@@ -184,7 +185,7 @@ Mỗi giai đoạn làm trong một phiên riêng, hoàn tất đủ code + test
 ## 13. Tiến độ
 
 - [x] Giai đoạn 1: Khởi tạo dự án
-- [ ] Giai đoạn 2: Auth + multi-tenant
+- [x] Giai đoạn 2: Auth + multi-tenant
 - [ ] Giai đoạn 3: Property, room, service
 - [ ] Giai đoạn 4: Tenant, contract
 - [ ] Giai đoạn 5: Meter reading

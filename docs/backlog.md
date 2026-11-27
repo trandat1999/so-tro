@@ -20,6 +20,12 @@
 - [ ] **Sửa chỉ số kỳ cũ kéo theo các kỳ sau** (hiện bị chặn khi đã có kỳ sau, xem `docs/decisions.md` giai đoạn 5).
 - [ ] **Khóa chỉ số sau khi đã lập hóa đơn** (quyết định ở giai đoạn 6).
 
+## Giao diện (phát sinh từ giai đoạn 4)
+- [ ] **Chưa thử tay:** form sửa hợp đồng, nút "Hủy hợp đồng", và ca hoàn tiền dương. Cần kiểm tra trên trình duyệt trước khi xong giai đoạn 7.
+- [ ] **Tham số `propertyId` trên route hợp đồng** (`/hop-dong/:id/sua?propertyId=`): link thiếu tham số thì nút quay lại phòng sai. Nên lấy từ hợp đồng thay vì query.
+- [ ] **Tab "Phòng" không sáng** khi đang ở chi tiết phòng hoặc form hợp đồng.
+- [ ] **Test cho date picker:** unit test không bắt được lỗi thiếu `NzDateAdapter` của ng-zorro 22. Cần thêm test render form có ô ngày hoặc kiểm tra thủ công trên trình duyệt mỗi lần đổi thư viện.
+
 ## Tài liệu và công cụ
 - [ ] springdoc-openapi để tài liệu hóa API (CLAUDE.md mục 8).
 - [ ] Spring Boot Actuator cho health check khi deploy (giai đoạn 10).

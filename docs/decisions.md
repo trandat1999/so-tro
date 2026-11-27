@@ -19,7 +19,7 @@ Ghi lại các quyết định nghiệp vụ và kỹ thuật, theo quy ước t
 - **Lý do:** theo yêu cầu của chủ dự án. Ant Design có sẵn table, form, modal, input-number... phù hợp các màn hình nhập liệu của chủ trọ.
 - **Phụ thuộc trực tiếp thêm:** `date-fns` ^4.4.0 (ng-zorro dùng cho ngày tháng), `@ant-design/icons-angular` ^22.1.1 (icon). `@angular/cdk` chỉ còn là phụ thuộc gián tiếp của ng-zorro.
 - **Cấu hình:** locale tiếng Việt qua `provideNzI18n(vi_VN)` + `NZ_DATE_LOCALE` (date-fns `vi`) + `LOCALE_ID 'vi'` trong `app.config.ts`. Icon chỉ đăng ký những icon đang dùng trong `core/ui/app-icons.ts`. CSS nạp bản đầy đủ `ng-zorro-antd.min.css` trong `angular.json`.
-- **Budget bundle:** CSS đầy đủ nặng ~557 kB thô (~51 kB gzip), nên nâng ngưỡng cảnh báo `initial` lên 1,2 MB (lỗi 1,5 MB). Khi tối ưu ở giai đoạn 9 có thể chuyển sang nạp style theo component.
+- **Budget bundle:** CSS đầy đủ nặng ~557 kB thô (~51 kB gzip), nên nâng ngưỡng cảnh báo `initial` lên 1,3 MB (lỗi 1,6 MB). Bundle hiện ~1,23 MB, phần tăng chủ yếu do modal và drag-drop của ng-zorro. Khi tối ưu ở giai đoạn 9 có thể chuyển sang nạp style theo component.
 
 ### PostgreSQL 17
 - **Quyết định:** dùng `postgres:17-alpine` cho cả Docker Compose và Testcontainers.

@@ -1,0 +1,54 @@
+<section class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Cơ sở</h2>
+    <button nz-button nzType="primary" nzSize="large" type="button" (click)="add()">
+      <nz-icon nzType="plus" /> Thêm cơ sở
+    </button>
+  </div>
+
+  @for (property of store.properties(); track property.id) {
+    <article class="row">
+      <div class="row-body">
+        <div class="row-title">
+          {{ property.name }}
+          @if (property.id === store.currentId()) {
+            <nz-tag nzColor="blue">Đang chọn</nz-tag>
+          }
+        </div>
+        @if (property.address) {
+          <div class="row-line">{{ property.address }}</div>
+        }
+        <div class="row-line">
+          @if (bankSummary(property); as bank) {
+            Ngân hàng: {{ bank }}
+          } @else {
+            Chưa nhập thông tin ngân hàng
+          }
+        </div>
+      </div>
+      <div class="row-actions">
+        <button
+          nz-button
+          nzSize="large"
+          type="button"
+          aria-label="Sửa cơ sở"
+          (click)="edit(property)"
+        >
+          <nz-icon nzType="edit" /> Sửa
+        </button>
+        <button
+          nz-button
+          nzDanger
+          nzSize="large"
+          type="button"
+          aria-label="Xóa cơ sở"
+          (click)="remove(property)"
+        >
+          <nz-icon nzType="delete" />
+        </button>
+      </div>
+    </article>
+  } @empty {
+    <p class="panel-empty">Bạn chưa có cơ sở nào. Bấm "Thêm cơ sở" để bắt đầu.</p>
+  }
+</section>

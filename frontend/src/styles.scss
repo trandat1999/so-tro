@@ -15,3 +15,72 @@ body {
 a {
   text-decoration: none;
 }
+
+/* Ô nhập số trong form luôn rộng hết dòng. */
+nz-input-number {
+  width: 100%;
+}
+
+/* Khối nội dung dạng thẻ trắng dùng chung cho các màn hình (Cài đặt, danh sách...). */
+.panel {
+  margin-bottom: 16px;
+  padding: 16px;
+  background: #fff;
+  border-radius: 12px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 20px;
+}
+
+.panel-empty {
+  margin: 0 0 8px;
+  font-size: 16px;
+  color: #595959;
+}
+
+.center {
+  display: flex;
+  justify-content: center;
+  padding: 24px 0;
+}
+
+/* Một dòng trong danh sách: nội dung bên trái, nút thao tác bên phải (xuống dòng trên màn hẹp). */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #f0f0f0;
+}
+
+.row-body {
+  flex: 1;
+  min-width: 200px;
+}
+
+.row-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.row-line {
+  margin-top: 2px;
+  font-size: 16px;
+  color: #595959;
+}
+
+.row-actions {
+  display: flex;
+  gap: 8px;
+}

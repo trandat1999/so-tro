@@ -48,7 +48,7 @@ npm install
 npm start
 ```
 
-Mở `http://localhost:4200`.
+Mở `http://localhost:4200`. Dev server tự chuyển `/api` sang backend `http://localhost:8080` (`frontend/proxy.conf.json`), nên cần chạy backend trước khi đăng nhập.
 
 ## Kiểm thử
 

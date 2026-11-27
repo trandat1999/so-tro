@@ -186,7 +186,7 @@ Mỗi giai đoạn làm trong một phiên riêng, hoàn tất đủ code + test
 
 - [x] Giai đoạn 1: Khởi tạo dự án
 - [x] Giai đoạn 2: Auth + multi-tenant
-- [ ] Giai đoạn 3: Property, room, service
+- [x] Giai đoạn 3: Property, room, service
 - [ ] Giai đoạn 4: Tenant, contract
 - [ ] Giai đoạn 5: Meter reading
 - [ ] Giai đoạn 6: Sinh hóa đơn

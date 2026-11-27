@@ -6,14 +6,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.ResultActions;
+import vn.sotro.support.FixedClockConfig;
 import vn.sotro.support.IntegrationTest;
 
-/** Hạ giới hạn để kiểm tra nhanh (context riêng): đăng nhập 3, đăng ký 2, làm mới token 2 lần mỗi cửa sổ. */
-@TestPropertySource(properties = {
+/**
+ * Hạ giới hạn để kiểm tra nhanh (context riêng, không kế thừa cấu hình nới rộng của lớp cha):
+ * đăng nhập 3, đăng ký 2, làm mới token 2 lần mỗi cửa sổ, dùng đồng hồ cố định tránh ranh giới phút.
+ */
+@Import(FixedClockConfig.class)
+@TestPropertySource(inheritProperties = false, properties = {
 		"app.rate-limit.login=3",
 		"app.rate-limit.register=2",
 		"app.rate-limit.refresh=2"})

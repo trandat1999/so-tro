@@ -6,12 +6,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.ResultActions;
+import vn.sotro.support.FixedClockConfig;
 import vn.sotro.support.IntegrationTest;
 
-/** Giới hạn hạ xuống 3 yêu cầu mỗi cửa sổ để kiểm tra mà không ảnh hưởng các test khác (context riêng). */
-@TestPropertySource(properties = "app.rate-limit.public-invoice=3")
+/**
+ * Giới hạn hạ xuống 3 yêu cầu mỗi cửa sổ (context riêng, không kế thừa cấu hình nới rộng của lớp cha)
+ * và dùng đồng hồ cố định để không bao giờ bị ngắt giữa chừng ở ranh giới phút.
+ */
+@Import(FixedClockConfig.class)
+@TestPropertySource(inheritProperties = false, properties = "app.rate-limit.public-invoice=3")
 class PublicInvoiceRateLimitTest extends IntegrationTest {
 
 	private ResultActions publicGetFrom(String ip, String token) throws Exception {

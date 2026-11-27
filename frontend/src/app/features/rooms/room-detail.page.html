@@ -36,6 +36,17 @@
         <span>Ghi chú</span><strong>{{ room.note }}</strong>
       </div>
     }
+    @if (debt(); as debt) {
+      <div class="kv debt">
+        <span>Công nợ ({{ debt.unpaidInvoices }} hóa đơn chưa thu đủ)</span>
+        <strong>{{ debt.debt | vnd }}</strong>
+      </div>
+      @if (debtInvoicePath(); as path) {
+        <a nz-button nzType="primary" nzSize="large" class="collect" [routerLink]="path"
+          >Thu tiền</a
+        >
+      }
+    }
   </section>
 
   <section class="panel" [class.dim]="loading()">

@@ -97,3 +97,38 @@
     color: #389e0d;
   }
 }
+
+.pay {
+  margin-top: 12px;
+}
+
+.paid-note {
+  margin: 12px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: #389e0d;
+}
+
+.payment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid #f0f0f0;
+}
+
+.payment-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.payment-amount {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.payment-line {
+  font-size: 16px;
+  color: #595959;
+}

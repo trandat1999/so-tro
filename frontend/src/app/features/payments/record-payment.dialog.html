@@ -1,0 +1,63 @@
+<form nz-form nzLayout="vertical" [formGroup]="form" (ngSubmit)="save()">
+  <section class="summary">
+    <div class="line">
+      <span>Phòng {{ data.roomCode }} · {{ data.periodLabel }}</span>
+    </div>
+    <div class="line owe">
+      <span>Còn nợ</span><strong>{{ data.outstanding | vnd }}</strong>
+    </div>
+  </section>
+
+  @if (errorMessage(); as text) {
+    <nz-alert class="error" nzType="error" nzShowIcon [nzMessage]="text" />
+  }
+
+  <app-form-field
+    label="Số tiền thu"
+    [control]="form.controls.amount"
+    [required]="true"
+    hint="Thu một phần thì sửa lại số tiền. Không thu quá số còn nợ."
+  >
+    <nz-input-number
+      nzSize="large"
+      formControlName="amount"
+      nzAddonAfter="đ"
+      [nzMin]="0"
+      [nzControls]="false"
+      [nzFormatter]="formatter"
+      [nzParser]="parser"
+    />
+  </app-form-field>
+
+  <app-form-field label="Hình thức thu" [control]="form.controls.method" [required]="true">
+    <nz-radio-group class="methods" formControlName="method" nzButtonStyle="solid" nzSize="large">
+      @for (method of methods; track method.value) {
+        <label nz-radio-button [nzValue]="method.value">{{ method.label }}</label>
+      }
+    </nz-radio-group>
+  </app-form-field>
+
+  <app-form-field label="Thời điểm thu" [control]="form.controls.paidAt">
+    <nz-date-picker
+      formControlName="paidAt"
+      nzSize="large"
+      [nzFormat]="dateTimeFormat"
+      [nzShowTime]="{ nzFormat: 'HH:mm' }"
+      [nzAllowClear]="false"
+      [nzDisabledDate]="disabledDate"
+    />
+  </app-form-field>
+
+  <app-form-field label="Ghi chú (không bắt buộc)" [control]="form.controls.note">
+    <input
+      nz-input
+      nzSize="large"
+      formControlName="note"
+      autocomplete="off"
+      [attr.maxlength]="maxNote"
+      placeholder="Ví dụ: khách đưa trước một nửa"
+    />
+  </app-form-field>
+
+  <app-dialog-actions saveText="Ghi nhận" [saving]="saving()" (cancelled)="modal.close()" />
+</form>

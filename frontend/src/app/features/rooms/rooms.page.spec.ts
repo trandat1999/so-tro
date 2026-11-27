@@ -89,6 +89,9 @@ describe('RoomsPage', () => {
       totalElements: 3,
       totalPages: 1,
     });
+    backend
+      .expectOne((r) => r.url === '/api/v1/invoices/debts' && r.params.get('propertyId') === '7')
+      .flush([{ roomId: 1, roomCode: '201', debt: 800000, unpaidInvoices: 2 }]);
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -102,12 +105,15 @@ describe('RoomsPage', () => {
     expect(cards).toEqual([
       ['101', 'Trống', '1.200.000đ'],
       ['102', 'Bảo trì'],
-      ['201', 'Đang ở', '1.500.000đ'],
+      ['201', 'Đang ở', '1.500.000đ', 'Nợ 800.000đ'],
     ]);
 
     expect(el.querySelector('.room.status-EMPTY')).not.toBeNull();
     expect(el.querySelector('.room.status-OCCUPIED')).not.toBeNull();
     expect(el.querySelector('.legend')?.textContent).toContain('Trống: 1');
+    expect(el.querySelector('.legend')?.textContent).toContain('Đang nợ: 1');
+    expect(el.querySelectorAll('.room.in-debt')).toHaveLength(1);
+    expect(el.querySelector('.room.in-debt .room-code')?.textContent).toBe('201');
     backend.verify();
   });
 
@@ -120,5 +126,42 @@ describe('RoomsPage', () => {
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Thêm cơ sở đầu tiên');
     backend.expectNone((r) => r.url.includes('/rooms'));
+  });
+
+  it('still shows the room map when the debts request fails', async () => {
+    setProperties();
+    const fixture = TestBed.createComponent(RoomsPage);
+    fixture.detectChanges();
+
+    backend
+      .expectOne((r) => r.url === '/api/v1/properties/7/rooms')
+      .flush({
+        content: [
+          {
+            id: 1,
+            propertyId: 7,
+            code: '101',
+            floor: 1,
+            area: null,
+            basePrice: null,
+            status: 'EMPTY',
+            note: null,
+          },
+        ],
+        page: 0,
+        size: 200,
+        totalElements: 1,
+        totalPages: 1,
+      });
+    backend
+      .expectOne('/api/v1/invoices/debts?propertyId=7')
+      .flush({ message: 'Lỗi' }, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('.room')).toHaveLength(1);
+    expect(el.querySelector('.room.in-debt')).toBeNull();
+    expect(el.textContent).not.toContain('Thử lại');
   });
 });

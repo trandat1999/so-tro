@@ -49,6 +49,8 @@ export class FormFieldComponent {
   private messageFor(errors: ValidationErrors | null): string {
     if (!errors) return '';
     if (typeof errors['server'] === 'string') return errors['server'];
+    // Validator tự viết có thể đưa sẵn thông báo tiếng Việt vào khóa "message".
+    if (typeof errors['message'] === 'string') return errors['message'];
     if (errors['required']) return `Vui lòng nhập ${this.label().toLowerCase()}`;
     if (errors['minlength']) return `Tối thiểu ${errors['minlength'].requiredLength} ký tự`;
     if (errors['maxlength']) return `Tối đa ${errors['maxlength'].requiredLength} ký tự`;

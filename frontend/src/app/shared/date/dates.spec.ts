@@ -1,4 +1,4 @@
-import { formatDisplayDate, parseIsoDate, toIsoDate } from './dates';
+import { formatDisplayDate, formatDisplayDateTime, parseIsoDate, toIsoDate } from './dates';
 import { DisplayDatePipe } from './display-date.pipe';
 
 describe('dates', () => {
@@ -22,5 +22,13 @@ describe('dates', () => {
 
   it('handles leap day', () => {
     expect(toIsoDate(new Date(2028, 1, 29))).toBe('2028-02-29');
+  });
+
+  it('shows an instant in Vietnam time', () => {
+    // 11:30 UTC = 18:30 giờ Việt Nam; 17:30 UTC ngày 31/12 đã sang ngày 1/1 năm sau.
+    expect(formatDisplayDateTime('2026-11-27T11:30:00Z')).toBe('27/11/2026 18:30');
+    expect(formatDisplayDateTime('2026-12-31T17:30:00Z')).toBe('01/01/2027 00:30');
+    expect(formatDisplayDateTime('')).toBe('');
+    expect(formatDisplayDateTime('not a date')).toBe('');
   });
 });

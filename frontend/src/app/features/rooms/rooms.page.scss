@@ -101,3 +101,24 @@
 .room-price {
   font-size: 15px;
 }
+
+// Ph�ng dang n?: vi?n v� n?n d?, k�m ch? "N? ..." n�n kh�ng ch? d?a v�o m�u.
+.room.in-debt {
+  color: #820014;
+  background: #fff1f0;
+  border-color: #cf1322;
+}
+
+.room-debt {
+  font-size: 15px;
+  font-weight: 700;
+  color: #cf1322;
+}
+
+.chip-debt {
+  font-weight: 600;
+  color: #820014;
+  text-decoration: none;
+  background: #fff1f0;
+  border-color: #cf1322;
+}

@@ -14,7 +14,12 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTagModule } from 'ng-zorro-antd/tag';
 import { firstValueFrom } from 'rxjs';
-import { APP_PATHS, editContractPath, newContractPath } from '../../core/app-paths';
+import {
+  APP_PATHS,
+  editContractPath,
+  invoiceDetailPath,
+  newContractPath,
+} from '../../core/app-paths';
 import { DisplayDatePipe } from '../../shared/date/display-date.pipe';
 import { VndPipe } from '../../shared/money/vnd.pipe';
 import { ConfirmService } from '../../shared/ui/confirm.service';
@@ -22,6 +27,9 @@ import { DialogService } from '../../shared/ui/dialog.service';
 import { ContractApi } from '../contracts/contract.api';
 import { CONTRACT_STATUS_LABELS, Contract } from '../contracts/contract.models';
 import { EndContractData, EndContractDialog } from '../contracts/end-contract.dialog';
+import { latestOutstandingInvoiceByRoom } from '../invoices/debts';
+import { InvoiceApi } from '../invoices/invoice.api';
+import { RoomDebt } from '../invoices/invoice.models';
 import { RoomApi } from './room.api';
 import { ROOM_STATUS_LABELS, Room } from './room.models';
 import { RoomFormData, RoomFormDialog, RoomFormResult } from './room-form.dialog';
@@ -48,6 +56,7 @@ export class RoomDetailPage implements OnInit {
   private readonly router = inject(Router);
   private readonly rooms = inject(RoomApi);
   private readonly contractApi = inject(ContractApi);
+  private readonly invoiceApi = inject(InvoiceApi);
   private readonly dialogs = inject(DialogService);
   private readonly confirm = inject(ConfirmService);
   private readonly message = inject(NzMessageService);
@@ -63,6 +72,9 @@ export class RoomDetailPage implements OnInit {
   protected readonly contracts = signal<Contract[]>([]);
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal(false);
+  /** Công nợ của phòng này (null = không nợ hoặc chưa tải được) và đường dẫn hóa đơn để thu tiền. */
+  protected readonly debt = signal<RoomDebt | null>(null);
+  protected readonly debtInvoicePath = signal<string | null>(null);
 
   protected readonly activeContract = computed(
     () => this.contracts().find((contract) => contract.status === 'ACTIVE') ?? null,
@@ -150,11 +162,31 @@ export class RoomDetailPage implements OnInit {
       ]);
       this.room.set(room);
       this.contracts.set(contracts.content);
+      void this.loadDebt();
     } catch {
       // errorInterceptor đã báo lỗi; hiện nút "Thử lại" để người dùng không bị kẹt.
       this.loadFailed.set(true);
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /** Công nợ chỉ là thông tin thêm: lỗi ở đây không làm hỏng trang chi tiết phòng. */
+  private async loadDebt(): Promise<void> {
+    try {
+      const debts = await firstValueFrom(this.invoiceApi.debts(this.propertyId));
+      const debt = debts.find((d) => d.roomId === this.roomId && d.debt > 0) ?? null;
+      this.debt.set(debt);
+      if (!debt) {
+        this.debtInvoicePath.set(null);
+        return;
+      }
+      const outstanding = await firstValueFrom(this.invoiceApi.listOutstanding(this.propertyId));
+      const latest = latestOutstandingInvoiceByRoom(outstanding).get(this.roomId);
+      this.debtInvoicePath.set(latest ? invoiceDetailPath(latest.id) : null);
+    } catch {
+      this.debt.set(null);
+      this.debtInvoicePath.set(null);
     }
   }
 }

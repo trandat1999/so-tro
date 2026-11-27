@@ -12,6 +12,9 @@
         {{ item.label }}: {{ item.count }}
       </span>
     }
+    @if (debtRoomCount() > 0) {
+      <a class="chip chip-debt" [routerLink]="debtsPath">Đang nợ: {{ debtRoomCount() }}</a>
+    }
   </div>
 
   @if (loading() && rooms().length === 0) {
@@ -44,12 +47,16 @@
               type="button"
               class="room"
               [class]="'room status-' + room.status"
+              [class.in-debt]="debtMap().has(room.id)"
               (click)="openRoom(room)"
             >
               <span class="room-code">{{ room.code }}</span>
               <span class="room-status">{{ statusLabels[room.status] }}</span>
               @if (room.basePrice !== null) {
                 <span class="room-price">{{ room.basePrice | vnd }}</span>
+              }
+              @if (debtMap().get(room.id); as debt) {
+                <span class="room-debt">Nợ {{ debt.debt | vnd }}</span>
               }
             </button>
           }

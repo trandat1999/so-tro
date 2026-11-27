@@ -7,14 +7,17 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { firstValueFrom } from 'rxjs';
-import { roomDetailPath } from '../../core/app-paths';
+import { APP_PATHS, roomDetailPath } from '../../core/app-paths';
+import { debtsByRoom } from '../invoices/debts';
+import { InvoiceApi } from '../invoices/invoice.api';
+import { RoomDebt } from '../invoices/invoice.models';
 import { CurrentPropertyStore } from '../properties/current-property.store';
 import { PropertyActions } from '../properties/property-actions.service';
 import { VndPipe } from '../../shared/money/vnd.pipe';
@@ -27,13 +30,14 @@ import { groupRoomsByFloor } from './rooms-by-floor';
 /** Sơ đồ phòng của cơ sở đang chọn: lưới thẻ phòng theo tầng, màu theo trạng thái. */
 @Component({
   selector: 'app-rooms-page',
-  imports: [NzAlertModule, NzButtonModule, NzIconModule, NzSpinModule, VndPipe],
+  imports: [RouterLink, NzAlertModule, NzButtonModule, NzIconModule, NzSpinModule, VndPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './rooms.page.html',
   styleUrl: './rooms.page.scss',
 })
 export class RoomsPage {
   private readonly api = inject(RoomApi);
+  private readonly invoiceApi = inject(InvoiceApi);
   private readonly dialogs = inject(DialogService);
   private readonly propertyActions = inject(PropertyActions);
   private readonly message = inject(NzMessageService);
@@ -53,6 +57,12 @@ export class RoomsPage {
     })),
   );
   protected readonly statusLabels = ROOM_STATUS_LABELS;
+  protected readonly debtsPath = APP_PATHS.debts;
+
+  /** Công nợ theo phòng. Tải thêm để tô đỏ thẻ phòng; lỗi tải nợ không làm hỏng sơ đồ phòng. */
+  private readonly debts = signal<RoomDebt[]>([]);
+  protected readonly debtMap = computed(() => debtsByRoom(this.debts()));
+  protected readonly debtRoomCount = computed(() => this.debtMap().size);
 
   /** Chỉ dùng để bỏ qua kết quả của lần tải cũ khi người dùng đổi cơ sở giữa chừng. */
   private loadSeq = 0;
@@ -99,13 +109,20 @@ export class RoomsPage {
     this.loadFailed.set(false);
     if (propertyId === null) {
       this.rooms.set([]);
+      this.debts.set([]);
       this.loading.set(false);
       return;
     }
     this.loading.set(true);
     try {
-      const page = await firstValueFrom(this.api.list(propertyId));
-      if (seq === this.loadSeq) this.rooms.set(page.content);
+      const [page, debts] = await Promise.all([
+        firstValueFrom(this.api.list(propertyId)),
+        firstValueFrom(this.invoiceApi.debts(propertyId)).catch((): RoomDebt[] => []),
+      ]);
+      if (seq === this.loadSeq) {
+        this.rooms.set(page.content);
+        this.debts.set(debts);
+      }
     } catch {
       // errorInterceptor đã báo lỗi; hiện nút "Thử lại" để người dùng không bị kẹt.
       if (seq === this.loadSeq) this.loadFailed.set(true);

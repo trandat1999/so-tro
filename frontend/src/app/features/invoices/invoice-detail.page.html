@@ -62,5 +62,52 @@
         <span>Còn nợ</span><strong>{{ inv.outstanding | vnd }}</strong>
       </div>
     </div>
+
+    @if (inv.outstanding > 0) {
+      <button
+        nz-button
+        nzType="primary"
+        nzSize="large"
+        nzBlock
+        class="pay"
+        type="button"
+        (click)="recordPayment(inv)"
+      >
+        <nz-icon nzType="plus" /> Ghi nhận thanh toán
+      </button>
+    } @else {
+      <p class="paid-note">Hóa đơn đã thu đủ.</p>
+    }
+  </section>
+
+  <section class="panel" [class.dim]="loading()">
+    <h2 class="panel-title">Lịch sử thu tiền</h2>
+    @for (payment of payments(); track payment.id) {
+      <article class="payment">
+        <div class="payment-body">
+          <div class="payment-amount">{{ payment.amount | vnd }}</div>
+          <div class="payment-line">
+            {{ methodLabels[payment.method] }} · {{ formatDateTime(payment.paidAt) }}
+          </div>
+          @if (payment.note) {
+            <div class="payment-line">{{ payment.note }}</div>
+          }
+        </div>
+        @if (canDelete(payment)) {
+          <button
+            nz-button
+            nzDanger
+            nzSize="large"
+            type="button"
+            aria-label="Xóa lần thu"
+            (click)="removePayment(payment)"
+          >
+            <nz-icon nzType="delete" />
+          </button>
+        }
+      </article>
+    } @empty {
+      <p class="panel-empty">Chưa thu đồng nào cho hóa đơn này.</p>
+    }
   </section>
 }

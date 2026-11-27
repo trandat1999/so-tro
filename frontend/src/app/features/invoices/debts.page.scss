@@ -1,0 +1,79 @@
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+}
+
+.state {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+}
+
+.retry {
+  margin-top: 16px;
+}
+
+.dim {
+  opacity: 0.6;
+}
+
+.total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 17px;
+
+  strong {
+    font-size: 22px;
+    color: #cf1322;
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.debt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #ffccc7;
+  border-left: 6px solid #cf1322;
+  border-radius: 12px;
+}
+
+.debt-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.debt-room {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.debt-line {
+  font-size: 16px;
+  color: #595959;
+}
+
+.debt-amount {
+  font-size: 20px;
+  color: #cf1322;
+  white-space: nowrap;
+}

@@ -74,6 +74,7 @@ export class InvoicesPage {
   protected readonly store = inject(CurrentPropertyStore);
 
   protected readonly metersPath = APP_PATHS.meters;
+  protected readonly debtsPath = APP_PATHS.debts;
   protected readonly pageSize = INVOICE_PAGE_SIZE;
   protected readonly statusFilters = INVOICE_STATUS_FILTERS;
   protected readonly statusLabels = INVOICE_STATUS_LABELS;

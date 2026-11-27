@@ -21,6 +21,9 @@ public record InvoiceDetailResponse(
 		LocalDate dueDate,
 		LocalDate billedTo,
 		String publicToken,
+		/** Đã có hóa đơn kỳ sau của cùng hợp đồng: công nợ đã chuyển sang kỳ đó. */
+		boolean carriedOver,
+		String carriedToPeriod,
 		List<Line> lines
 ) {
 
@@ -28,13 +31,13 @@ public record InvoiceDetailResponse(
 			BigDecimal amount) {
 	}
 
-	public static InvoiceDetailResponse from(Invoice invoice, String roomCode) {
+	public static InvoiceDetailResponse from(Invoice invoice, String roomCode, String carriedToPeriod) {
 		List<Line> lines = invoice.getLines().stream()
 				.map(InvoiceDetailResponse::toLine)
 				.toList();
 		return new InvoiceDetailResponse(invoice.getId(), invoice.getContractId(), invoice.getRoomId(), roomCode,
 				invoice.getPeriod(), invoice.getTotalAmount(), invoice.getPaidAmount(), invoice.outstanding(),
-				invoice.getStatus(), invoice.getDueDate(), invoice.getBilledTo(), invoice.getPublicToken(), lines);
+				invoice.getStatus(), invoice.getDueDate(), invoice.getBilledTo(), invoice.getPublicToken(), carriedToPeriod != null, carriedToPeriod, lines);
 	}
 
 	private static Line toLine(InvoiceLine line) {

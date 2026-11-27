@@ -353,4 +353,110 @@ class InvoiceApiTest extends IntegrationTest {
 		getAs(intruder, INVOICES, site.propertyId(), "2026-02").andExpect(status().isNotFound());
 	}
 
+	/** Thêm phòng thứ hai (P102) có hợp đồng riêng, đã có chỉ số kỳ 2026-01 và 2026-02. */
+	private long addSecondRoom(Site site) throws Exception {
+		long roomId = createRoom(site.owner(), site.propertyId(), "P102", 1);
+		long tenantId = read(postAs(site.owner(), "/api/v1/tenants", body("fullName", "Trần Văn Bình"))
+				.andExpect(status().isCreated())).get("id").asLong();
+		postAs(site.owner(), CONTRACTS, body("roomId", roomId, "startDate", "2026-01-01", "rentPrice", "2000000",
+				"deposit", 0, "billingDay", 5, "tenantIds", List.of(tenantId), "representativeTenantId", tenantId))
+				.andExpect(status().isCreated());
+		firstReadings(site, roomId, "2026-01");
+		readings(site, roomId, "2026-02", 150, 13, null, null).andExpect(status().isOk());
+		return roomId;
+	}
+
+	@Test
+	void openOnlyListsOnlyUnpaidAndPartialInvoices() throws Exception {
+		Site site = newSite();
+		startContract(site, site.roomId(), "2026-01-01", "3000000");
+		firstReadings(site, site.roomId(), "2026-01");
+		readings(site, site.roomId(), "2026-02", 150, 13, null, null).andExpect(status().isOk());
+		long roomB = addSecondRoom(site);
+		generate(site, "2026-02", false);
+		JsonNode all = read(getAs(site.owner(), INVOICES, site.propertyId(), "2026-02"));
+		long paidInvoice = 0;
+		long partialInvoice = 0;
+		for (JsonNode invoice : all.get("content")) {
+			if ("P101".equals(invoice.get("roomCode").asString())) {
+				paidInvoice = invoice.get("id").asLong();
+			} else {
+				partialInvoice = invoice.get("id").asLong();
+			}
+		}
+		postAs(site.owner(), "/api/v1/invoices/{id}/payments", body("amount", 3_255_000, "method", "CASH"),
+				paidInvoice).andExpect(status().isCreated());
+		postAs(site.owner(), "/api/v1/invoices/{id}/payments", body("amount", 100_000, "method", "CASH"),
+				partialInvoice).andExpect(status().isCreated());
+
+		getAs(site.owner(), INVOICES + "&openOnly=true", site.propertyId(), "2026-02")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.content[0].roomId").value(roomB))
+				.andExpect(jsonPath("$.content[0].status").value("PARTIAL"));
+		getAs(site.owner(), INVOICES + "&openOnly=false", site.propertyId(), "2026-02")
+				.andExpect(jsonPath("$.totalElements").value(2));
+		getAs(site.owner(), INVOICES, site.propertyId(), "2026-02")
+				.andExpect(jsonPath("$.totalElements").value(2));
+	}
+
+	@Test
+	void roomIdFilterReturnsOnlyThatRoomsInvoices() throws Exception {
+		Site site = newSite();
+		startContract(site, site.roomId(), "2026-01-01", "3000000");
+		firstReadings(site, site.roomId(), "2026-01");
+		readings(site, site.roomId(), "2026-02", 150, 13, null, null).andExpect(status().isOk());
+		long roomB = addSecondRoom(site);
+		generate(site, "2026-02", false);
+
+		getAs(site.owner(), INVOICES + "&roomId={roomId}", site.propertyId(), "2026-02", roomB)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.content[0].roomCode").value("P102"));
+		getAs(site.owner(), INVOICES + "&roomId={roomId}", site.propertyId(), "2026-02", site.roomId())
+				.andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.content[0].roomCode").value("P101"));
+	}
+
+	@Test
+	void roomIdOfAnotherOwnerOrAnotherPropertyIsNotFound() throws Exception {
+		Site site = newSite();
+		TestOwner intruder = registerOwner("Chủ B");
+		long foreignProperty = createProperty(intruder, "Dãy B");
+		long foreignRoom = createRoom(intruder, foreignProperty, "B101", 1);
+		long otherPropertyRoom = createRoom(site.owner(), createProperty(site.owner(), "Dãy C"), "C101", 1);
+
+		getAs(site.owner(), INVOICES + "&roomId={roomId}", site.propertyId(), "2026-02", foreignRoom)
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("ROOM_NOT_FOUND"));
+		getAs(site.owner(), INVOICES + "&roomId={roomId}", site.propertyId(), "2026-02", otherPropertyRoom)
+				.andExpect(status().isNotFound());
+		getAs(intruder, INVOICES + "&roomId={roomId}", site.propertyId(), "2026-02", site.roomId())
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void oldInvoiceIsMarkedCarriedOverOnceNextPeriodExists() throws Exception {
+		Site site = newSite();
+		startContract(site, site.roomId(), "2026-01-01", "3000000");
+		firstReadings(site, site.roomId(), "2026-01");
+		readings(site, site.roomId(), "2026-02", 150, 13, null, null).andExpect(status().isOk());
+		readings(site, site.roomId(), "2026-03", 150, 13, null, null).andExpect(status().isOk());
+		generate(site, "2026-02", false);
+		long februaryId = invoiceFor(site, "2026-02").get("id").asLong();
+
+		getAs(site.owner(), INVOICE, februaryId)
+				.andExpect(jsonPath("$.carriedOver").value(false))
+				.andExpect(jsonPath("$.carriedToPeriod").doesNotExist());
+
+		generate(site, "2026-03", false);
+		long marchId = invoiceFor(site, "2026-03").get("id").asLong();
+		getAs(site.owner(), INVOICE, februaryId)
+				.andExpect(jsonPath("$.carriedOver").value(true))
+				.andExpect(jsonPath("$.carriedToPeriod").value("2026-03"));
+		getAs(site.owner(), INVOICE, marchId)
+				.andExpect(jsonPath("$.carriedOver").value(false))
+				.andExpect(jsonPath("$.carriedToPeriod").doesNotExist());
+	}
+
 }

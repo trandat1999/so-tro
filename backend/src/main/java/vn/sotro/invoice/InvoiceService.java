@@ -184,16 +184,27 @@ public class InvoiceService implements ContractBillingPort {
 	}
 
 	public PageResponse<InvoiceSummaryResponse> list(Long ownerId, Long propertyId, String period,
-			InvoiceStatus status, Pageable pageable) {
+			InvoiceStatus status, boolean openOnly, Long roomId, Pageable pageable) {
 		properties.requireOwned(ownerId, propertyId);
 		List<Long> roomIds = rooms.listAll(ownerId, propertyId).stream().map(Room::getId).toList();
+		if (roomId != null) {
+			// Phòng phải thuộc chủ trọ và nằm trong cơ sở đang xem, nếu không coi như không tồn tại.
+			if (!roomIds.contains(roomId)) {
+				throw BusinessException.notFound("ROOM_NOT_FOUND", "Không tìm thấy phòng");
+			}
+			roomIds = List.of(roomId);
+		}
 		if (roomIds.isEmpty()) {
 			return new PageResponse<>(List.of(), pageable.getPageNumber(), pageable.getPageSize(), 0, 0);
 		}
+		List<Long> scopedRoomIds = roomIds;
 		Specification<Invoice> spec = (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
 			predicates.add(cb.equal(root.get("ownerId"), ownerId));
-			predicates.add(root.get("roomId").in(roomIds));
+			predicates.add(root.get("roomId").in(scopedRoomIds));
+			if (openOnly) {
+				predicates.add(root.get("status").in(InvoiceStatus.UNPAID, InvoiceStatus.PARTIAL));
+			}
 			if (period != null) {
 				predicates.add(cb.equal(root.get("period"), period));
 			}
@@ -242,7 +253,8 @@ public class InvoiceService implements ContractBillingPort {
 		Invoice invoice = invoices.findByIdAndOwnerId(invoiceId, ownerId)
 				.orElseThrow(() -> BusinessException.notFound("INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn"));
 		Room room = rooms.requireOwned(ownerId, invoice.getRoomId());
-		return InvoiceDetailResponse.from(invoice, room.getCode());
+		return InvoiceDetailResponse.from(invoice, room.getCode(),
+				invoices.findNextPeriod(ownerId, invoice.getContractId(), invoice.getPeriod()));
 	}
 
 	/** Tính (và tùy chọn ghi) hóa đơn cuối của hợp đồng kết thúc tại {@code endDate}. */

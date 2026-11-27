@@ -39,9 +39,11 @@ public class InvoiceController {
 			@RequestParam Long propertyId,
 			@RequestParam(required = false) String period,
 			@RequestParam(required = false) InvoiceStatus status,
+			@RequestParam(defaultValue = "false") boolean openOnly,
+			@RequestParam(required = false) Long roomId,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "50") int size) {
-		return invoiceService.list(ownerId, propertyId, period, status, PageParams.of(page, size));
+		return invoiceService.list(ownerId, propertyId, period, status, openOnly, roomId, PageParams.of(page, size));
 	}
 
 	@GetMapping("/debts")

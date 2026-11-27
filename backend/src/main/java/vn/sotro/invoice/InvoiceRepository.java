@@ -23,6 +23,12 @@ public interface InvoiceRepository extends OwnerScopedRepository<Invoice>, JpaSp
 
 	List<Invoice> findByOwnerIdAndRoomIdIn(Long ownerId, Collection<Long> roomIds);
 
+	/** Kỳ sớm nhất sau {@code period} của cùng hợp đồng, hoặc null nếu chưa có (nợ chưa chuyển đi). */
+	@Query("select min(i.period) from Invoice i where i.ownerId = :ownerId and i.contractId = :contractId "
+			+ "and i.period > :period")
+	String findNextPeriod(@Param("ownerId") Long ownerId, @Param("contractId") Long contractId,
+			@Param("period") String period);
+
 	/** Khóa dòng hóa đơn trong giao dịch để hai lần thu tiền đồng thời không vượt quá số nợ. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select i from Invoice i where i.id = :id and i.ownerId = :ownerId")

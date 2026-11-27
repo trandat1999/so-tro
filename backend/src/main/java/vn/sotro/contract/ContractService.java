@@ -20,11 +20,13 @@ import vn.sotro.common.BusinessException;
 import vn.sotro.common.PageParams;
 import vn.sotro.common.PageResponse;
 import vn.sotro.contract.ContractTenant.ContractTenantId;
+import vn.sotro.contract.ContractBillingPort.SettlementFigures;
 import vn.sotro.contract.dto.ContractCreateRequest;
 import vn.sotro.contract.dto.ContractResponse;
 import vn.sotro.contract.dto.ContractTenantResponse;
 import vn.sotro.contract.dto.ContractUpdateRequest;
 import vn.sotro.contract.dto.EndContractRequest;
+import vn.sotro.contract.dto.EndContractResponse;
 import vn.sotro.contract.dto.SettlementResponse;
 import vn.sotro.room.Room;
 import vn.sotro.room.RoomService;
@@ -43,14 +45,16 @@ public class ContractService {
 	private final ContractTenantRepository links;
 	private final RoomService rooms;
 	private final TenantService tenants;
+	private final ContractBillingPort billing;
 	private final Clock clock;
 
 	public ContractService(ContractRepository contracts, ContractTenantRepository links, RoomService rooms,
-			TenantService tenants, Clock clock) {
+			TenantService tenants, ContractBillingPort billing, Clock clock) {
 		this.contracts = contracts;
 		this.links = links;
 		this.rooms = rooms;
 		this.tenants = tenants;
+		this.billing = billing;
 		this.clock = clock;
 	}
 
@@ -110,48 +114,73 @@ public class ContractService {
 		return toResponses(ownerId, List.of(contract)).getFirst();
 	}
 
-	/** Xem trước quyết toán, không thay đổi dữ liệu. */
+	/**
+	 * Xem trước quyết toán của hợp đồng đang hiệu lực, không ghi dữ liệu.
+	 * Hóa đơn cuối được tính đúng như khi kết thúc thật (tiền phòng theo ngày, điện nước đến ngày trả, nợ cũ).
+	 */
 	public SettlementResponse previewSettlement(Long ownerId, Long contractId, LocalDate endDate,
 			BigDecimal otherCharges) {
 		Contract contract = requireOwned(ownerId, contractId);
 		requireActive(contract);
-		return settle(contract, endDate, otherCharges);
+		requireValidEndDate(contract, endDate);
+		BigDecimal charges = requireValidCharges(otherCharges);
+		return settlement(contract, endDate, charges, billing.previewEnd(ownerId, contractId, endDate));
 	}
 
+	/**
+	 * Kết thúc hợp đồng: đặt ngày trả, lập hóa đơn cuối, trả phòng về trống, tính tiền cọc hoàn lại.
+	 * Thiếu chỉ số điện nước kỳ trả mà không cho phép thì cả thao tác bị hủy.
+	 */
 	@Transactional
-	public ContractResponse end(Long ownerId, Long contractId, EndContractRequest request) {
+	public EndContractResponse end(Long ownerId, Long contractId, EndContractRequest request) {
 		Contract contract = requireOwned(ownerId, contractId);
 		requireActive(contract);
-		settle(contract, request.endDate(), request.otherCharges());
+		requireValidEndDate(contract, request.endDate());
+		BigDecimal charges = requireValidCharges(request.otherCharges());
 
 		Room room = rooms.requireOwned(ownerId, contract.getRoomId());
 		contract.end(request.endDate(), clock.instant());
 		rooms.vacate(room);
-		return toResponses(ownerId, List.of(contract)).getFirst();
+		SettlementFigures figures = billing.finalizeEnd(ownerId, contractId, request.endDate(),
+				Boolean.TRUE.equals(request.allowMissingMeters()));
+		ContractResponse response = toResponses(ownerId, List.of(contract)).getFirst();
+		return new EndContractResponse(response, settlement(contract, request.endDate(), charges, figures));
 	}
 
-	/** Hủy hợp đồng (xóa mềm). Nếu đang hiệu lực thì trả phòng về trống. */
+	/** Hủy hợp đồng (xóa mềm). Nếu đang hiệu lực thì trả phòng về trống. Đã có hóa đơn thì không hủy được. */
 	@Transactional
 	public void delete(Long ownerId, Long contractId) {
 		Contract contract = requireOwned(ownerId, contractId);
+		if (billing.hasInvoices(ownerId, contractId)) {
+			throw BusinessException.conflict("CONTRACT_HAS_INVOICES",
+					"Hợp đồng đã có hóa đơn nên không thể hủy. Hãy kết thúc hợp đồng thay vì hủy");
+		}
 		if (contract.isActive()) {
 			rooms.vacate(rooms.requireOwned(ownerId, contract.getRoomId()));
 		}
 		contract.softDelete(clock.instant());
 	}
 
-	/** Tính quyết toán. Dùng chung cho xem trước và khi kết thúc để hai bên luôn khớp nhau. */
-	private SettlementResponse settle(Contract contract, LocalDate endDate, BigDecimal otherCharges) {
+	private SettlementResponse settlement(Contract contract, LocalDate endDate, BigDecimal charges,
+			SettlementFigures figures) {
+		BigDecimal refund = contract.getDeposit().subtract(figures.outstandingAmount()).subtract(charges);
+		return new SettlementResponse(endDate, figures.finalInvoiceTotal(), figures.outstandingAmount(),
+				contract.getDeposit(), charges, refund, figures.missingMeters());
+	}
+
+	private static void requireValidEndDate(Contract contract, LocalDate endDate) {
 		if (endDate == null || endDate.isBefore(contract.getStartDate())) {
-			throw BusinessException.badRequest("INVALID_END_DATE", "Ngày trả phòng không được trước ngày bắt đầu hợp đồng");
+			throw BusinessException.badRequest("INVALID_END_DATE",
+					"Ngày trả phòng không được trước ngày bắt đầu hợp đồng");
 		}
+	}
+
+	private static BigDecimal requireValidCharges(BigDecimal otherCharges) {
 		BigDecimal charges = otherCharges == null ? BigDecimal.ZERO : otherCharges;
 		if (charges.signum() < 0) {
 			throw BusinessException.badRequest("INVALID_AMOUNT", "Chi phí khác không được âm");
 		}
-		BigDecimal finalRent = RentProration.finalMonthRent(contract.getRentPrice(), contract.getStartDate(), endDate);
-		BigDecimal refund = contract.getDeposit().subtract(finalRent).subtract(charges);
-		return new SettlementResponse(endDate, finalRent, contract.getDeposit(), charges, refund);
+		return charges;
 	}
 
 	private Contract requireOwned(Long ownerId, Long contractId) {

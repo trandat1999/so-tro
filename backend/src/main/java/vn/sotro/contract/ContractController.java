@@ -22,6 +22,7 @@ import vn.sotro.contract.dto.ContractCreateRequest;
 import vn.sotro.contract.dto.ContractResponse;
 import vn.sotro.contract.dto.ContractUpdateRequest;
 import vn.sotro.contract.dto.EndContractRequest;
+import vn.sotro.contract.dto.EndContractResponse;
 import vn.sotro.contract.dto.SettlementResponse;
 
 @RestController
@@ -68,7 +69,7 @@ public class ContractController {
 	}
 
 	@PostMapping("/{contractId}/end")
-	ContractResponse end(@CurrentOwnerId Long ownerId, @PathVariable Long contractId,
+	EndContractResponse end(@CurrentOwnerId Long ownerId, @PathVariable Long contractId,
 			@Valid @RequestBody EndContractRequest request) {
 		return contractService.end(ownerId, contractId, request);
 	}

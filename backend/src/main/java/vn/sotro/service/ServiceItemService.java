@@ -33,6 +33,11 @@ public class ServiceItemService {
 		this.deletionGuards = deletionGuards;
 	}
 
+	/** Mọi dịch vụ của cơ sở (dùng để tính hóa đơn). */
+	public List<ServiceItem> findAllByProperty(Long ownerId, Long propertyId) {
+		return services.findByOwnerIdAndPropertyIdOrderByIdAsc(ownerId, propertyId);
+	}
+
 	/** Dịch vụ điện và nước của cơ sở (dùng để nhập chỉ số). */
 	public List<ServiceItem> findMeteredByProperty(Long ownerId, Long propertyId) {
 		return services.findByOwnerIdAndPropertyIdOrderByIdAsc(ownerId, propertyId).stream()

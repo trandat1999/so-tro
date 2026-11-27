@@ -1,5 +1,7 @@
 package vn.sotro.contract;
 
+import java.util.Collection;
+import java.util.List;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,6 +14,9 @@ import vn.sotro.common.OwnerScopedRepository;
 public interface ContractRepository extends OwnerScopedRepository<Contract>, JpaSpecificationExecutor<Contract> {
 
 	boolean existsByOwnerIdAndRoomIdAndStatus(Long ownerId, Long roomId, ContractStatus status);
+
+	/** Mọi hợp đồng (đang hiệu lực hoặc đã kết thúc, chưa hủy) của các phòng. */
+	List<Contract> findByOwnerIdAndRoomIdIn(Long ownerId, Collection<Long> roomIds);
 
 	/** Đếm mọi hợp đồng của một phòng kể cả đã xóa mềm, vì chúng vẫn giữ khóa ngoại tới phòng. */
 	@Query(value = "select count(*) from contract where room_id = :roomId and owner_id = :ownerId", nativeQuery = true)

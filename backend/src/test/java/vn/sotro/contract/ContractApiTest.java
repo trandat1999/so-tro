@@ -125,12 +125,12 @@ class ContractApiTest extends IntegrationTest {
 		// Ở 11 ngày của tháng 3 (31 ngày): tiền phòng 1.100.000. Cọc 5.000.000 - 1.100.000 = 3.900.000 (không có chi phí khác).
 		getAs(owner, CONTRACT + "/settlement?endDate=2027-03-20", contractId)
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.finalRent").value(1_100_000))
+				.andExpect(jsonPath("$.finalInvoiceTotal").value(1_100_000))
 				.andExpect(jsonPath("$.refundAmount").value(3_900_000));
 		// Có chi phí khác 200.000: 5.000.000 - 1.100.000 - 200.000 = 3.700.000.
 		getAs(owner, CONTRACT + "/settlement?endDate=2027-03-20&otherCharges=200000", contractId)
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.finalRent").value(1_100_000))
+				.andExpect(jsonPath("$.finalInvoiceTotal").value(1_100_000))
 				.andExpect(jsonPath("$.refundAmount").value(3_700_000));
 
 		getAs(owner, CONTRACT, contractId).andExpect(jsonPath("$.status").value("ACTIVE"));
@@ -146,11 +146,11 @@ class ContractApiTest extends IntegrationTest {
 		long contractId = read(createContract(owner, roomId, List.of(an), an, "2027-03-10", 3_100_000)
 				.andExpect(status().isCreated())).get("id").asLong();
 
-		postAs(owner, CONTRACT + "/end", body("endDate", "2027-03-20", "otherCharges", 200_000), contractId)
+		postAs(owner, CONTRACT + "/end", body("endDate", "2027-03-20", "otherCharges", 200_000, "allowMissingMeters", true), contractId)
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.status").value("ENDED"))
-				.andExpect(jsonPath("$.endDate").value("2027-03-20"))
-				.andExpect(jsonPath("$.endedAt").isNotEmpty());
+				.andExpect(jsonPath("$.contract.status").value("ENDED"))
+				.andExpect(jsonPath("$.contract.endDate").value("2027-03-20"))
+				.andExpect(jsonPath("$.contract.endedAt").isNotEmpty());
 
 		getAs(owner, ROOM, propertyId, roomId).andExpect(jsonPath("$.status").value("EMPTY"));
 	}
@@ -163,14 +163,14 @@ class ContractApiTest extends IntegrationTest {
 		long an = createTenant(owner, "Nguyễn Văn An");
 		long contractId = read(createContract(owner, roomId, List.of(an), an, "2027-03-10", 3_100_000)
 				.andExpect(status().isCreated())).get("id").asLong();
-		postAs(owner, CONTRACT + "/end", body("endDate", "2027-03-20", "otherCharges", 0), contractId)
+		postAs(owner, CONTRACT + "/end", body("endDate", "2027-03-20", "otherCharges", 0, "allowMissingMeters", true), contractId)
 				.andExpect(status().isOk());
 
 		putAs(owner, CONTRACT, body("rentPrice", 1, "deposit", 0, "billingDay", 1,
 				"tenantIds", List.of(an), "representativeTenantId", an), contractId)
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("CONTRACT_NOT_ACTIVE"));
-		postAs(owner, CONTRACT + "/end", body("endDate", "2027-03-25", "otherCharges", 0), contractId)
+		postAs(owner, CONTRACT + "/end", body("endDate", "2027-03-25", "otherCharges", 0, "allowMissingMeters", true), contractId)
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("CONTRACT_NOT_ACTIVE"));
 	}
@@ -184,7 +184,7 @@ class ContractApiTest extends IntegrationTest {
 		long contractId = read(createContract(owner, roomId, List.of(an), an, "2027-03-10", 3_100_000)
 				.andExpect(status().isCreated())).get("id").asLong();
 
-		postAs(owner, CONTRACT + "/end", body("endDate", "2027-03-09", "otherCharges", 0), contractId)
+		postAs(owner, CONTRACT + "/end", body("endDate", "2027-03-09", "otherCharges", 0, "allowMissingMeters", true), contractId)
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("INVALID_END_DATE"));
 	}
@@ -214,7 +214,7 @@ class ContractApiTest extends IntegrationTest {
 		long an = createTenant(owner, "Nguyễn Văn An");
 		long contractId = read(createContract(owner, roomId, List.of(an), an, "2027-03-10", 3_100_000)
 				.andExpect(status().isCreated())).get("id").asLong();
-		postAs(owner, CONTRACT + "/end", body("endDate", "2027-03-20", "otherCharges", 0), contractId)
+		postAs(owner, CONTRACT + "/end", body("endDate", "2027-03-20", "otherCharges", 0, "allowMissingMeters", true), contractId)
 				.andExpect(status().isOk());
 
 		deleteAs(owner, ROOM, propertyId, roomId)
@@ -230,7 +230,7 @@ class ContractApiTest extends IntegrationTest {
 		long an = createTenant(owner, "Nguyễn Văn An");
 		long contractId = read(createContract(owner, roomId, List.of(an), an, "2027-03-10", 3_100_000)
 				.andExpect(status().isCreated())).get("id").asLong();
-		postAs(owner, CONTRACT + "/end", body("endDate", "2027-03-20", "otherCharges", 0), contractId)
+		postAs(owner, CONTRACT + "/end", body("endDate", "2027-03-20", "otherCharges", 0, "allowMissingMeters", true), contractId)
 				.andExpect(status().isOk());
 
 		deleteAs(owner, TENANT, an)
@@ -252,7 +252,7 @@ class ContractApiTest extends IntegrationTest {
 		putAs(intruder, CONTRACT, body("rentPrice", 1, "deposit", 0, "billingDay", 1,
 				"tenantIds", List.of(an), "representativeTenantId", an), contractId).andExpect(status().isNotFound());
 		deleteAs(intruder, CONTRACT, contractId).andExpect(status().isNotFound());
-		postAs(intruder, CONTRACT + "/end", body("endDate", "2027-03-20", "otherCharges", 0), contractId)
+		postAs(intruder, CONTRACT + "/end", body("endDate", "2027-03-20", "otherCharges", 0, "allowMissingMeters", true), contractId)
 				.andExpect(status().isNotFound());
 		getAs(intruder, CONTRACTS).andExpect(jsonPath("$.totalElements").value(0));
 
@@ -281,7 +281,7 @@ class ContractApiTest extends IntegrationTest {
 		createContract(owner, roomA, List.of(an), an, "2027-03-01", 3_000_000).andExpect(status().isCreated());
 		long endedId = read(createContract(owner, roomB, List.of(binh), binh, "2027-03-01", 3_000_000)
 				.andExpect(status().isCreated())).get("id").asLong();
-		postAs(owner, CONTRACT + "/end", body("endDate", "2027-03-05", "otherCharges", 0), endedId)
+		postAs(owner, CONTRACT + "/end", body("endDate", "2027-03-05", "otherCharges", 0, "allowMissingMeters", true), endedId)
 				.andExpect(status().isOk());
 
 		getAs(owner, CONTRACTS + "?roomId=" + roomA)

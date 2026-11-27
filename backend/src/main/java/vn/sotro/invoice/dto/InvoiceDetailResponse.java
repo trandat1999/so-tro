@@ -1,0 +1,45 @@
+package vn.sotro.invoice.dto;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import vn.sotro.invoice.Invoice;
+import vn.sotro.invoice.InvoiceLine;
+import vn.sotro.invoice.InvoiceStatus;
+import vn.sotro.invoice.LineType;
+
+public record InvoiceDetailResponse(
+		Long id,
+		Long contractId,
+		Long roomId,
+		String roomCode,
+		String period,
+		BigDecimal totalAmount,
+		BigDecimal paidAmount,
+		BigDecimal outstanding,
+		InvoiceStatus status,
+		LocalDate dueDate,
+		LocalDate billedTo,
+		String publicToken,
+		List<Line> lines
+) {
+
+	public record Line(LineType type, String description, String unit, BigDecimal quantity, BigDecimal unitPrice,
+			BigDecimal amount) {
+	}
+
+	public static InvoiceDetailResponse from(Invoice invoice, String roomCode) {
+		List<Line> lines = invoice.getLines().stream()
+				.map(InvoiceDetailResponse::toLine)
+				.toList();
+		return new InvoiceDetailResponse(invoice.getId(), invoice.getContractId(), invoice.getRoomId(), roomCode,
+				invoice.getPeriod(), invoice.getTotalAmount(), invoice.getPaidAmount(), invoice.outstanding(),
+				invoice.getStatus(), invoice.getDueDate(), invoice.getBilledTo(), invoice.getPublicToken(), lines);
+	}
+
+	private static Line toLine(InvoiceLine line) {
+		return new Line(line.getType(), line.getDescription(), line.getUnit(), line.getQuantity(),
+				line.getUnitPrice(), line.getAmount());
+	}
+
+}

@@ -1,0 +1,331 @@
+package vn.sotro.invoice;
+
+import jakarta.persistence.criteria.Predicate;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.sotro.common.ApiError.FieldError;
+import vn.sotro.common.BusinessException;
+import vn.sotro.common.Period;
+import vn.sotro.common.PageResponse;
+import vn.sotro.contract.Contract;
+import vn.sotro.contract.ContractBillingPort;
+import vn.sotro.contract.ContractBillingPort.SettlementFigures;
+import vn.sotro.contract.ContractRepository;
+import vn.sotro.contract.ContractTenantRepository;
+import vn.sotro.invoice.InvoiceCalculator.Draft;
+import vn.sotro.invoice.InvoiceCalculator.Input;
+import vn.sotro.invoice.dto.GenerateInvoicesResponse;
+import vn.sotro.invoice.dto.InvoiceDetailResponse;
+import vn.sotro.invoice.dto.InvoiceSummaryResponse;
+import vn.sotro.meter.MeterReading;
+import vn.sotro.meter.MeterReadingRepository;
+import vn.sotro.property.PropertyService;
+import vn.sotro.room.Room;
+import vn.sotro.room.RoomService;
+import vn.sotro.service.ServiceItem;
+import vn.sotro.service.ServiceItemService;
+import vn.sotro.service.ServiceType;
+
+/**
+ * Sinh hóa đơn theo kỳ cho cả cơ sở, và tính hóa đơn cuối khi trả phòng.
+ *
+ * <p>Quy tắc chính:
+ * <ul>
+ *   <li>Mỗi hợp đồng đang hiệu lực hoặc đã kết thúc trong kỳ có một hóa đơn cho kỳ đó (unique contract_id + period).</li>
+ *   <li>Chạy lại không tạo trùng. Hóa đơn chưa có thanh toán thì tính lại theo chỉ số mới nhất.
+ *       Hóa đơn đã có thanh toán thì giữ nguyên và báo lại.</li>
+ *   <li>Thiếu chỉ số điện nước: mặc định không tạo gì và trả danh sách phòng thiếu. Nếu chủ trọ chọn "tạo tạm" thì
+ *       hóa đơn không có dòng điện/nước đó, kèm cảnh báo.</li>
+ *   <li>Công nợ kỳ trước: tổng số còn thiếu của hóa đơn các kỳ trước, thành một dòng riêng.</li>
+ * </ul>
+ */
+@Service
+@Transactional(readOnly = true)
+public class InvoiceService implements ContractBillingPort {
+
+	private final InvoiceRepository invoices;
+	private final ContractRepository contracts;
+	private final ContractTenantRepository links;
+	private final PropertyService properties;
+	private final RoomService rooms;
+	private final ServiceItemService services;
+	private final MeterReadingRepository readings;
+	private final Clock clock;
+
+	public InvoiceService(InvoiceRepository invoices, ContractRepository contracts, ContractTenantRepository links,
+			PropertyService properties, RoomService rooms, ServiceItemService services,
+			MeterReadingRepository readings, Clock clock) {
+		this.invoices = invoices;
+		this.contracts = contracts;
+		this.links = links;
+		this.properties = properties;
+		this.rooms = rooms;
+		this.services = services;
+		this.readings = readings;
+		this.clock = clock;
+	}
+
+	@Transactional
+	public GenerateInvoicesResponse generate(Long ownerId, Long propertyId, String periodRaw, boolean allowMissingMeters) {
+		YearMonth month = requirePeriod(periodRaw);
+		properties.requireOwned(ownerId, propertyId);
+		List<Room> roomList = rooms.listAll(ownerId, propertyId);
+		Map<Long, Room> roomById = roomList.stream().collect(Collectors.toMap(Room::getId, r -> r));
+		List<Long> roomIds = roomList.stream().map(Room::getId).toList();
+		List<ServiceItem> serviceList = services.findAllByProperty(ownerId, propertyId);
+		List<Contract> active = roomIds.isEmpty() ? List.of()
+				: contracts.findByOwnerIdAndRoomIdIn(ownerId, roomIds).stream()
+						.filter(c -> overlaps(c, month)).toList();
+		List<Long> contractIds = active.stream().map(Contract::getId).toList();
+
+		Map<Long, Map<ServiceType, BigDecimal>> consumptionByRoom = consumptionByRoom(ownerId, month, roomIds,
+				serviceList);
+		Map<Long, Long> tenantCounts = tenantCounts(contractIds);
+		Map<Long, List<Invoice>> invoicesByContract = invoices.findByOwnerIdAndContractIdIn(ownerId, contractIds)
+				.stream().collect(Collectors.groupingBy(Invoice::getContractId));
+		Map<Long, Invoice> currentByContract = new HashMap<>();
+		invoicesByContract.forEach((contractId, list) -> list.stream()
+				.filter(i -> i.getPeriod().equals(month.toString())).findFirst()
+				.ifPresent(i -> currentByContract.put(contractId, i)));
+
+		List<Planned> planned = new ArrayList<>();
+		for (Contract contract : active) {
+			Room room = roomById.get(contract.getRoomId());
+			Draft draft = calculate(contract, month, contract.getEndDate(), serviceList,
+					consumptionByRoom.getOrDefault(room.getId(), Map.of()),
+					tenantCounts.getOrDefault(contract.getId(), 0L),
+					previousDebt(invoicesByContract.getOrDefault(contract.getId(), List.of()), month));
+			planned.add(new Planned(contract, room, draft));
+		}
+
+		List<Planned> withMissing = planned.stream().filter(p -> !p.draft().missingMeters().isEmpty()).toList();
+		if (!withMissing.isEmpty() && !allowMissingMeters) {
+			List<FieldError> fieldErrors = new ArrayList<>();
+			for (int i = 0; i < withMissing.size(); i++) {
+				Planned p = withMissing.get(i);
+				fieldErrors.add(new FieldError("rooms[" + i + "]", missingMessage(p)));
+			}
+			throw new BusinessException(HttpStatus.CONFLICT, "MISSING_METER_READINGS",
+					"Có " + withMissing.size() + " phòng chưa có chỉ số điện nước kỳ " + month
+							+ ". Hãy chốt chỉ số trước, hoặc chọn tạo hóa đơn tạm không có dòng điện nước",
+					fieldErrors);
+		}
+
+		int created = 0;
+		int updated = 0;
+		List<String> skippedPaid = new ArrayList<>();
+		List<String> meterWarnings = new ArrayList<>();
+		for (Planned p : planned) {
+			if (!p.draft().missingMeters().isEmpty()) {
+				meterWarnings.add(missingMessage(p));
+			}
+			Invoice existing = currentByContract.get(p.contract().getId());
+			LocalDate dueDate = dueDate(month, p.contract());
+			if (existing == null) {
+				invoices.save(new Invoice(ownerId, p.contract().getId(), p.room().getId(), month.toString(), dueDate,
+						p.draft()));
+				created++;
+			} else if (existing.getPaidAmount().signum() > 0) {
+				skippedPaid.add("Phòng " + p.room().getCode() + ": đã có thanh toán nên không tính lại hóa đơn");
+			} else {
+				existing.replaceDraft(p.draft(), dueDate);
+				updated++;
+			}
+		}
+		return new GenerateInvoicesResponse(created, updated, skippedPaid, meterWarnings);
+	}
+
+	@Override
+	public SettlementFigures previewEnd(Long ownerId, Long contractId, LocalDate endDate) {
+		return settle(ownerId, contractId, endDate, false, true);
+	}
+
+	@Override
+	@Transactional
+	public SettlementFigures finalizeEnd(Long ownerId, Long contractId, LocalDate endDate,
+			boolean allowMissingMeters) {
+		return settle(ownerId, contractId, endDate, true, allowMissingMeters);
+	}
+
+	@Override
+	public boolean hasInvoices(Long ownerId, Long contractId) {
+		return invoices.existsByOwnerIdAndContractId(ownerId, contractId);
+	}
+
+	public PageResponse<InvoiceSummaryResponse> list(Long ownerId, Long propertyId, String period,
+			InvoiceStatus status, Pageable pageable) {
+		properties.requireOwned(ownerId, propertyId);
+		List<Long> roomIds = rooms.listAll(ownerId, propertyId).stream().map(Room::getId).toList();
+		if (roomIds.isEmpty()) {
+			return new PageResponse<>(List.of(), pageable.getPageNumber(), pageable.getPageSize(), 0, 0);
+		}
+		Specification<Invoice> spec = (root, query, cb) -> {
+			List<Predicate> predicates = new ArrayList<>();
+			predicates.add(cb.equal(root.get("ownerId"), ownerId));
+			predicates.add(root.get("roomId").in(roomIds));
+			if (period != null) {
+				predicates.add(cb.equal(root.get("period"), period));
+			}
+			if (status != null) {
+				predicates.add(cb.equal(root.get("status"), status));
+			}
+			return cb.and(predicates.toArray(Predicate[]::new));
+		};
+		Pageable sorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+				Sort.by(Sort.Direction.DESC, "period").and(Sort.by(Sort.Direction.DESC, "id")));
+		Page<Invoice> page = invoices.findAll(spec, sorted);
+		Map<Long, Room> roomById = rooms.findOwnedByIds(ownerId,
+				page.getContent().stream().map(Invoice::getRoomId).distinct().toList());
+		return new PageResponse<>(
+				page.getContent().stream()
+						.map(i -> InvoiceSummaryResponse.from(i, roomById.get(i.getRoomId()).getCode()))
+						.toList(),
+				page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+	}
+
+	public InvoiceDetailResponse get(Long ownerId, Long invoiceId) {
+		Invoice invoice = invoices.findByIdAndOwnerId(invoiceId, ownerId)
+				.orElseThrow(() -> BusinessException.notFound("INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn"));
+		Room room = rooms.requireOwned(ownerId, invoice.getRoomId());
+		return InvoiceDetailResponse.from(invoice, room.getCode());
+	}
+
+	/** Tính (và tùy chọn ghi) hóa đơn cuối của hợp đồng kết thúc tại {@code endDate}. */
+	private SettlementFigures settle(Long ownerId, Long contractId, LocalDate endDate, boolean write,
+			boolean allowMissingMeters) {
+		Contract contract = contracts.findByIdAndOwnerId(contractId, ownerId)
+				.orElseThrow(() -> BusinessException.notFound("CONTRACT_NOT_FOUND", "Không tìm thấy hợp đồng"));
+		Room room = rooms.requireOwned(ownerId, contract.getRoomId());
+		YearMonth month = YearMonth.from(endDate);
+		List<ServiceItem> serviceList = services.findAllByProperty(ownerId, room.getPropertyId());
+		Map<ServiceType, BigDecimal> consumption = consumptionByRoom(ownerId, month, List.of(room.getId()),
+				serviceList).getOrDefault(room.getId(), Map.of());
+		List<Invoice> all = invoices.findByOwnerIdAndContractIdIn(ownerId, List.of(contractId));
+		Optional<Invoice> existing = all.stream().filter(i -> i.getPeriod().equals(month.toString())).findFirst();
+
+		Draft draft = calculate(contract, month, endDate, serviceList, consumption,
+				links.findByIdContractId(contractId).size(), previousDebt(all, month));
+		if (!draft.missingMeters().isEmpty() && !allowMissingMeters) {
+			throw new BusinessException(HttpStatus.CONFLICT, "MISSING_METER_READINGS",
+					"Chưa có chỉ số điện nước kỳ " + month + " để tính hóa đơn cuối. Hãy chốt chỉ số trước, "
+							+ "hoặc chọn tạo hóa đơn tạm không có dòng điện nước",
+					List.of(new FieldError("allowMissingMeters", missingMessage(room, draft))));
+		}
+
+		BigDecimal finalTotal;
+		BigDecimal finalOutstanding;
+		if (existing.isPresent() && existing.get().getPaidAmount().signum() > 0) {
+			// Đã thu tiền kỳ cuối thì không tính lại, giữ nguyên số đã lập.
+			finalTotal = existing.get().getTotalAmount();
+			finalOutstanding = existing.get().outstanding();
+		} else {
+			finalTotal = draft.total();
+			finalOutstanding = draft.total();
+			if (write) {
+				if (existing.isPresent()) {
+					existing.get().replaceDraft(draft, dueDate(month, contract));
+				} else {
+					invoices.save(new Invoice(ownerId, contractId, room.getId(), month.toString(),
+							dueDate(month, contract), draft));
+				}
+			}
+		}
+		BigDecimal otherOutstanding = all.stream()
+				.filter(i -> !i.getPeriod().equals(month.toString()))
+				.map(Invoice::outstanding)
+				.reduce(BigDecimal.ZERO, BigDecimal::add);
+		List<String> missing = draft.missingMeters().isEmpty() ? List.of()
+				: List.of(missingMessage(room, draft));
+		return new SettlementFigures(finalTotal, otherOutstanding.add(finalOutstanding), missing);
+	}
+
+	private Draft calculate(Contract contract, YearMonth month, LocalDate endDate, List<ServiceItem> serviceList,
+			Map<ServiceType, BigDecimal> consumption, long tenantCount, BigDecimal previousDebt) {
+		return InvoiceCalculator.calculate(new Input(month, contract.getRentPrice(), contract.getStartDate(),
+				endDate, (int) tenantCount, previousDebt, serviceList, consumption));
+	}
+
+	/** Số còn thiếu của các hóa đơn trước kỳ đang xét. */
+	private static BigDecimal previousDebt(Collection<Invoice> contractInvoices, YearMonth month) {
+		return contractInvoices.stream()
+				.filter(i -> YearMonth.parse(i.getPeriod()).isBefore(month))
+				.map(Invoice::outstanding)
+				.reduce(BigDecimal.ZERO, BigDecimal::add);
+	}
+
+	/** Chỉ số tiêu thụ điện/nước của từng phòng trong kỳ, theo loại dịch vụ. */
+	private Map<Long, Map<ServiceType, BigDecimal>> consumptionByRoom(Long ownerId, YearMonth month,
+			List<Long> roomIds, List<ServiceItem> serviceList) {
+		if (roomIds.isEmpty()) {
+			return Map.of();
+		}
+		Map<Long, ServiceType> typeByServiceId = serviceList.stream()
+				.filter(s -> s.getType().isMetered())
+				.collect(Collectors.toMap(ServiceItem::getId, ServiceItem::getType));
+		Map<Long, Map<ServiceType, BigDecimal>> result = new HashMap<>();
+		for (MeterReading reading : readings.findByOwnerIdAndPeriodAndRoomIdIn(ownerId, month.toString(), roomIds)) {
+			ServiceType type = typeByServiceId.get(reading.getServiceId());
+			if (type != null) {
+				result.computeIfAbsent(reading.getRoomId(), k -> new HashMap<>())
+						.put(type, reading.consumption());
+			}
+		}
+		return result;
+	}
+
+	private Map<Long, Long> tenantCounts(Collection<Long> contractIds) {
+		if (contractIds.isEmpty()) {
+			return Map.of();
+		}
+		return links.findByIdContractIdIn(contractIds).stream()
+				.collect(Collectors.groupingBy(link -> link.getId().contractId(), Collectors.counting()));
+	}
+
+	private static boolean overlaps(Contract contract, YearMonth month) {
+		return !contract.getStartDate().isAfter(month.atEndOfMonth())
+				&& (contract.getEndDate() == null || !contract.getEndDate().isBefore(month.atDay(1)));
+	}
+
+	/** Hạn thanh toán: ngày chốt hóa đơn của tháng sau. */
+	private static LocalDate dueDate(YearMonth month, Contract contract) {
+		return month.plusMonths(1).atDay(contract.getBillingDay());
+	}
+
+	private YearMonth requirePeriod(String raw) {
+		YearMonth month = Period.parse(raw)
+				.orElseThrow(() -> BusinessException.badRequest("INVALID_PERIOD", "Kỳ phải có dạng YYYY-MM"));
+		if (month.isAfter(Period.current(clock))) {
+			throw BusinessException.badRequest("PERIOD_IN_FUTURE", "Không thể lập hóa đơn cho kỳ trong tương lai");
+		}
+		return month;
+	}
+
+	private record Planned(Contract contract, Room room, Draft draft) {
+	}
+
+	private static String missingMessage(Planned p) {
+		return missingMessage(p.room(), p.draft());
+	}
+
+	private static String missingMessage(Room room, Draft draft) {
+		return "Phòng " + room.getCode() + " chưa có chỉ số " + String.join(", ", draft.missingMeters());
+	}
+
+}

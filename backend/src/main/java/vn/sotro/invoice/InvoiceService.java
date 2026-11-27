@@ -249,6 +249,18 @@ public class InvoiceService implements ContractBillingPort {
 				.toList();
 	}
 
+	/** Tổng đã lập, đã thu của các hóa đơn trong kỳ thuộc các phòng đã cho (phòng phải được kiểm tra quyền trước). */
+	public PeriodTotals periodTotals(Long ownerId, Collection<Long> roomIds, String period) {
+		if (roomIds.isEmpty()) {
+			return PeriodTotals.EMPTY;
+		}
+		InvoiceRepository.PeriodSums sums = invoices.sumByPeriod(ownerId, period, roomIds);
+		if (sums == null || sums.getBilled() == null) {
+			return PeriodTotals.EMPTY;
+		}
+		return new PeriodTotals(sums.getBilled(), sums.getPaid() == null ? BigDecimal.ZERO : sums.getPaid());
+	}
+
 	public InvoiceDetailResponse get(Long ownerId, Long invoiceId) {
 		Invoice invoice = invoices.findByIdAndOwnerId(invoiceId, ownerId)
 				.orElseThrow(() -> BusinessException.notFound("INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn"));

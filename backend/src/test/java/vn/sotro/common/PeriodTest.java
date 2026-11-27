@@ -1,6 +1,7 @@
 package vn.sotro.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -31,6 +32,20 @@ class PeriodTest {
 		Clock clock = Clock.fixed(Instant.parse("2026-11-30T20:00:00Z"), ZoneOffset.UTC);
 
 		assertThat(Period.current(clock)).isEqualTo(YearMonth.of(2026, 12));
+	}
+
+	@Test
+	void requireNotFutureDefaultsRejectsBadFormatAndFuture() {
+		Clock clock = Clock.fixed(Instant.parse("2026-11-27T05:00:00Z"), ZoneOffset.UTC);
+
+		assertThat(Period.requireNotFuture(null, clock, true)).isEqualTo(YearMonth.of(2026, 11));
+		assertThat(Period.requireNotFuture("2026-11", clock, true)).isEqualTo(YearMonth.of(2026, 11));
+		assertThatThrownBy(() -> Period.requireNotFuture("2026-12", clock, true))
+				.isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getCode()).isEqualTo("PERIOD_IN_FUTURE"));
+		assertThatThrownBy(() -> Period.requireNotFuture("abc", clock, true))
+				.isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getCode()).isEqualTo("INVALID_PERIOD"));
+		assertThatThrownBy(() -> Period.requireNotFuture(null, clock, false))
+				.isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getCode()).isEqualTo("INVALID_PERIOD"));
 	}
 
 }

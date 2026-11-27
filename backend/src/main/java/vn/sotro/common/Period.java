@@ -29,6 +29,22 @@ public final class Period {
 		return Optional.of(YearMonth.parse(raw));
 	}
 
+	/**
+	 * Kỳ do người dùng chọn: bỏ trống thì lấy tháng hiện tại. Sai định dạng hoặc ở tương lai thì báo lỗi 400
+	 * (INVALID_PERIOD, PERIOD_IN_FUTURE).
+	 */
+	public static YearMonth requireNotFuture(String raw, Clock clock, boolean defaultToCurrent) {
+		if (raw == null && defaultToCurrent) {
+			return current(clock);
+		}
+		YearMonth month = parse(raw)
+				.orElseThrow(() -> BusinessException.badRequest("INVALID_PERIOD", "Kỳ phải có dạng YYYY-MM"));
+		if (month.isAfter(current(clock))) {
+			throw BusinessException.badRequest("PERIOD_IN_FUTURE", "Không thể chọn kỳ trong tương lai");
+		}
+		return month;
+	}
+
 	public static YearMonth current(Clock clock) {
 		return YearMonth.now(clock.withZone(BUSINESS_ZONE));
 	}

@@ -154,6 +154,33 @@ public class ContractService {
 		return new EndContractResponse(response, settlement(contract, request.endDate(), charges, figures));
 	}
 
+	/**
+	 * Hợp đồng đang hiệu lực của các phòng đã cho có ngày dự kiến hết hạn trong [from, to], sớm nhất trước.
+	 * Phòng phải được kiểm tra quyền sở hữu trước khi gọi.
+	 */
+	public List<ExpiringContract> findExpiring(Long ownerId, List<Long> roomIds, LocalDate from, LocalDate to) {
+		if (roomIds.isEmpty()) {
+			return List.of();
+		}
+		List<Contract> found = contracts
+				.findByOwnerIdAndRoomIdInAndStatusAndPlannedEndDateBetweenOrderByPlannedEndDateAscIdAsc(ownerId,
+						roomIds, ContractStatus.ACTIVE, from, to);
+		if (found.isEmpty()) {
+			return List.of();
+		}
+		List<ContractTenant> representatives = links
+				.findByIdContractIdIn(found.stream().map(Contract::getId).toList()).stream()
+				.filter(ContractTenant::isRepresentative).toList();
+		Map<Long, Tenant> tenantById = tenants.findOwnedByIds(ownerId,
+				representatives.stream().map(link -> link.getId().tenantId()).toList());
+		Map<Long, String> nameByContract = representatives.stream().collect(Collectors.toMap(
+				link -> link.getId().contractId(), link -> tenantById.get(link.getId().tenantId()).getFullName()));
+		return found.stream()
+				.map(c -> new ExpiringContract(c.getId(), c.getRoomId(), nameByContract.get(c.getId()),
+						c.getPlannedEndDate(), c.getRentPrice()))
+				.toList();
+	}
+
 	/** Hủy hợp đồng (xóa mềm). Nếu đang hiệu lực thì trả phòng về trống. Đã có hóa đơn thì không hủy được. */
 	@Transactional
 	public void delete(Long ownerId, Long contractId) {

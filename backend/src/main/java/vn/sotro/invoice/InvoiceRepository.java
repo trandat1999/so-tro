@@ -1,6 +1,7 @@
 package vn.sotro.invoice;
 
 import jakarta.persistence.LockModeType;
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +23,21 @@ public interface InvoiceRepository extends OwnerScopedRepository<Invoice>, JpaSp
 	boolean existsByOwnerIdAndContractIdAndPeriodGreaterThan(Long ownerId, Long contractId, String period);
 
 	List<Invoice> findByOwnerIdAndRoomIdIn(Long ownerId, Collection<Long> roomIds);
+
+	/** Tổng tiền đã lập và đã thu của các hóa đơn (chưa xóa) trong một kỳ, của các phòng đã cho. */
+	@Query("select sum(i.totalAmount) as billed, sum(i.paidAmount) as paid from Invoice i "
+			+ "where i.ownerId = :ownerId and i.period = :period and i.roomId in :roomIds")
+	PeriodSums sumByPeriod(@Param("ownerId") Long ownerId, @Param("period") String period,
+			@Param("roomIds") Collection<Long> roomIds);
+
+	/** Kết quả gộp của {@link #sumByPeriod}; các giá trị là null khi không có hóa đơn nào. */
+	interface PeriodSums {
+
+		BigDecimal getBilled();
+
+		BigDecimal getPaid();
+
+	}
 
 	/** Kỳ sớm nhất sau {@code period} của cùng hợp đồng, hoặc null nếu chưa có (nợ chưa chuyển đi). */
 	@Query("select min(i.period) from Invoice i where i.ownerId = :ownerId and i.contractId = :contractId "

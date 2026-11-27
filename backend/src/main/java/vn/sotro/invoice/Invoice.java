@@ -16,12 +16,17 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.SQLRestriction;
 import vn.sotro.common.OwnerScopedEntity;
 import vn.sotro.invoice.InvoiceCalculator.Draft;
 
-/** Hóa đơn của một hợp đồng trong một kỳ. Chỉ được tính lại khi chưa có thanh toán nào. */
+/**
+ * Hóa đơn của một hợp đồng trong một kỳ. Chỉ được tính lại khi chưa có thanh toán nào.
+ * Hóa đơn đã xóa mềm (deleted_at) bị ẩn khỏi mọi truy vấn qua {@link SQLRestriction}.
+ */
 @Entity
 @Table(name = "invoice")
+@SQLRestriction("deleted_at IS NULL")
 public class Invoice extends OwnerScopedEntity {
 
 	@Id

@@ -1,0 +1,92 @@
+.picker {
+  margin-bottom: 20px;
+  padding: 12px;
+  border: 1px solid #d9d9d9;
+  border-radius: 8px;
+
+  &.invalid {
+    border-color: #ff4d4f;
+  }
+}
+
+.label {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.required {
+  color: #ff4d4f;
+}
+
+.chosen,
+.result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid #f0f0f0;
+}
+
+.who {
+  flex: 1;
+  min-width: 140px;
+}
+
+.name {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.phone {
+  font-size: 15px;
+  color: #595959;
+}
+
+.rep {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  cursor: pointer;
+
+  input {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.empty {
+  margin: 4px 0 8px;
+  font-size: 16px;
+  color: #595959;
+}
+
+.error {
+  margin: 4px 0 8px;
+  font-size: 15px;
+  color: #cf1322;
+}
+
+.search-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 2px solid #f0f0f0;
+}
+
+.results {
+  max-height: 260px;
+  margin: 8px 0;
+  overflow-y: auto;
+
+  &.dim {
+    opacity: 0.6;
+  }
+}
+
+.center {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0;
+}

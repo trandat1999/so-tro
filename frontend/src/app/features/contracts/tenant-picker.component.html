@@ -1,0 +1,103 @@
+<div class="picker" [class.invalid]="error()">
+  <h3 class="label">
+    <span class="required">*</span> Khách thuê ({{ tenants().length }}/{{ maxTenants }})
+  </h3>
+
+  @for (tenant of tenants(); track tenant.id) {
+    <div class="chosen">
+      <div class="who">
+        <div class="name">{{ tenant.fullName }}</div>
+        @if (tenant.phone) {
+          <div class="phone">{{ tenant.phone }}</div>
+        }
+      </div>
+      <label class="rep">
+        <input
+          type="radio"
+          name="representative"
+          [checked]="representativeId() === tenant.id"
+          (change)="setRepresentative(tenant.id)"
+        />
+        Người đại diện
+      </label>
+      <button
+        nz-button
+        nzDanger
+        nzSize="large"
+        type="button"
+        aria-label="Bỏ chọn khách"
+        (click)="remove(tenant.id)"
+      >
+        <nz-icon nzType="delete" />
+      </button>
+    </div>
+  } @empty {
+    <p class="empty">Chưa chọn khách nào. Tìm khách bên dưới hoặc thêm khách mới.</p>
+  }
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  <div class="search-box">
+    <input
+      nz-input
+      nzSize="large"
+      type="search"
+      placeholder="Tìm khách theo tên hoặc số điện thoại"
+      aria-label="Tìm khách"
+      autocomplete="off"
+      (input)="onSearch($any($event.target).value)"
+    />
+
+    @if (loadFailed()) {
+      <p class="error">
+        Không tải được danh sách khách.
+        <button nz-button nzType="link" type="button" (click)="reload()">Thử lại</button>
+      </p>
+    } @else if (loading() && available().length === 0) {
+      <div class="center"><nz-spin /></div>
+    } @else {
+      <div class="results" [class.dim]="loading()">
+        @for (tenant of available(); track tenant.id) {
+          <div class="result">
+            <div class="who">
+              <div class="name">{{ tenant.fullName }}</div>
+              <div class="phone">{{ tenant.phone || 'Chưa có số điện thoại' }}</div>
+            </div>
+            <button
+              nz-button
+              nzSize="large"
+              type="button"
+              [disabled]="full()"
+              (click)="pick(tenant)"
+            >
+              Chọn
+            </button>
+          </div>
+        } @empty {
+          <p class="empty">
+            @if (query()) {
+              Không tìm thấy khách phù hợp.
+            } @else {
+              Không còn khách nào để chọn.
+            }
+          </p>
+        }
+      </div>
+    }
+
+    <button
+      nz-button
+      nzType="primary"
+      nzSize="large"
+      nzBlock
+      type="button"
+      class="add-new"
+      [disabled]="full()"
+      (click)="addNew()"
+    >
+      <nz-icon nzType="plus" /> Thêm khách mới
+    </button>
+  </div>
+</div>

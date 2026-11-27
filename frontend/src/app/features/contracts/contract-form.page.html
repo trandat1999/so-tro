@@ -1,0 +1,98 @@
+<a class="back" [routerLink]="backPath()"><nz-icon nzType="arrow-left" /> Quay lại phòng</a>
+
+<h2 class="title">
+  {{ isEdit ? 'Sửa hợp đồng' : 'Tạo hợp đồng' }}
+  @if (room()?.code ?? contract()?.roomCode; as code) {
+    <span class="room-code">- Phòng {{ code }}</span>
+  }
+</h2>
+
+@if (loading()) {
+  <div class="center"><nz-spin nzSize="large" nzTip="Đang tải..." /></div>
+} @else if (loadFailed()) {
+  <nz-alert nzType="error" nzShowIcon nzMessage="Không tải được thông tin" />
+  <button nz-button nzType="primary" nzSize="large" class="retry" type="button" (click)="reload()">
+    Thử lại
+  </button>
+} @else if (blockedReason(); as reason) {
+  <nz-alert nzType="warning" nzShowIcon [nzMessage]="reason" />
+  <a nz-button nzSize="large" class="retry" [routerLink]="backPath()">Quay lại phòng</a>
+} @else {
+  <form nz-form nzLayout="vertical" class="panel" [formGroup]="form" (ngSubmit)="save()">
+    @if (isEdit) {
+      <p class="fixed-line">
+        Ngày bắt đầu: <strong>{{ contract()?.startDate | displayDate }}</strong>
+        <span class="muted">(không đổi được)</span>
+      </p>
+    } @else {
+      <app-form-field label="Ngày bắt đầu" [control]="form.controls.startDate" [required]="true">
+        <nz-date-picker
+          formControlName="startDate"
+          nzSize="large"
+          [nzFormat]="dateFormat"
+          [nzAllowClear]="false"
+        />
+      </app-form-field>
+    }
+
+    <app-form-field
+      label="Giá thuê mỗi tháng"
+      [control]="form.controls.rentPrice"
+      [required]="true"
+    >
+      <nz-input-number
+        nzSize="large"
+        formControlName="rentPrice"
+        nzAddonAfter="đ"
+        [nzMin]="0"
+        [nzControls]="false"
+        [nzFormatter]="formatter"
+        [nzParser]="parser"
+      />
+    </app-form-field>
+
+    <app-form-field
+      label="Tiền cọc"
+      [control]="form.controls.deposit"
+      hint="Nhập 0 nếu không đặt cọc"
+    >
+      <nz-input-number
+        nzSize="large"
+        formControlName="deposit"
+        nzAddonAfter="đ"
+        [nzMin]="0"
+        [nzControls]="false"
+        [nzFormatter]="formatter"
+        [nzParser]="parser"
+      />
+    </app-form-field>
+
+    <app-form-field
+      label="Ngày chốt hóa đơn mỗi tháng"
+      [control]="form.controls.billingDay"
+      [required]="true"
+      hint="Chọn từ 1 đến 28"
+    >
+      <nz-input-number
+        nzSize="large"
+        formControlName="billingDay"
+        [nzMin]="minBillingDay"
+        [nzMax]="maxBillingDay"
+        [nzPrecision]="0"
+      />
+    </app-form-field>
+
+    <app-tenant-picker
+      [(tenants)]="tenants"
+      [(representativeId)]="representativeId"
+      [error]="tenantsError()"
+    />
+
+    <div class="actions">
+      <a nz-button nzSize="large" [routerLink]="backPath()">Hủy</a>
+      <button nz-button nzType="primary" nzSize="large" type="submit" [nzLoading]="saving()">
+        {{ isEdit ? 'Lưu hợp đồng' : 'Tạo hợp đồng' }}
+      </button>
+    </div>
+  </form>
+}

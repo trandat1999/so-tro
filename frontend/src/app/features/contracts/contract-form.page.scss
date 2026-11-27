@@ -1,0 +1,43 @@
+.back {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+
+.title {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+.room-code {
+  color: #1677ff;
+}
+
+.center {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+}
+
+.retry {
+  margin-top: 16px;
+}
+
+nz-date-picker {
+  width: 100%;
+}
+
+.fixed-line {
+  margin: 0 0 16px;
+  font-size: 16px;
+}
+
+.muted {
+  color: #8c8c8c;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}

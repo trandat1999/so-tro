@@ -95,3 +95,140 @@ Ghi lại các quyết định nghiệp vụ và kỹ thuật, theo quy ước t
 - **Tiền:** một hàm/pipe dùng chung `formatVnd`/`vnd` (`1.500.000đ`) và `vndInputFormatter/Parser` cho ô nhập tiền, đặt trong `shared/money`.
 - **Không thêm thư viện mới** ngoài ng-zorro-antd, date-fns, icons đã có.
 - **Chưa làm:** trạng thái "đang nợ" trên sơ đồ phòng (giai đoạn 7), danh sách nhiều trang trên giao diện, đăng xuất phía server (đã có trong backlog).
+
+## Giai đoạn 4: Tenant, contract, kết thúc hợp đồng
+
+### Mã hóa CCCD ở mức ứng dụng
+- **Quyết định:** cột `tenant.id_number` mã hóa AES-256-GCM qua `EncryptedStringConverter` (JPA converter, Spring-managed). Khóa 256 bit suy ra bằng SHA-256 từ `CRYPTO_KEY` (tối thiểu 32 ký tự). Đầu ra là Base64 của IV 12 byte + ciphertext + tag. Dùng JDK thuần, không thêm thư viện.
+- **Hệ quả:** đổi `CRYPTO_KEY` sau khi đã có dữ liệu thì không đọc được CCCD cũ. Trước deploy phải đặt khóa thật và lưu an toàn. Cần công cụ xoay khóa (ghi trong backlog).
+- **Hiển thị:** API chỉ trả `idNumberMasked` (4 số cuối). Log và trang công khai không bao giờ có CCCD. Test kiểm tra giá trị trong DB không chứa số gốc.
+- **Cập nhật:** trường `idNumber` vắng mặt hoặc `null` = giữ nguyên, chuỗi rỗng = xóa, số mới = thay thế (phải đủ 9 hoặc 12 chữ số).
+
+### Khách thuê
+- **Số điện thoại** không bắt buộc và không unique (nhiều người có thể dùng chung số của người nhà). Chuẩn hóa như đăng nhập.
+- **Xóa khách:** bị chặn (409 `TENANT_HAS_CONTRACTS`) nếu khách đã từng nằm trong bất kỳ hợp đồng nào, kể cả hợp đồng đã hủy, để giữ lịch sử. Cơ chế: `TenantDeletionGuard`, `contract` đăng ký.
+
+### Hợp đồng
+- **Một phòng một hợp đồng đang hiệu lực:** kiểm tra ở service (409 `CONTRACT_ALREADY_ACTIVE`) và có partial unique index `WHERE status = 'ACTIVE' AND deleted_at IS NULL` ở DB.
+- **Một khách một hợp đồng đang hiệu lực:** kiểm tra ở service (409 `TENANT_ALREADY_IN_CONTRACT`). Chưa có ràng buộc DB vì một khách có thể thuê nhiều phòng theo thời gian.
+- **Người đại diện:** đúng một người trong mỗi hợp đồng (partial unique index `is_representative`), và phải nằm trong danh sách khách.
+- **Phòng phải trống để cho thuê:** tạo hợp đồng chuyển phòng sang `OCCUPIED` (qua `RoomService.occupy`). Phòng bảo trì không cho thuê (409 `ROOM_NOT_EMPTY`).
+- **Sửa hợp đồng đang hiệu lực:** được đổi giá thuê, cọc, ngày chốt và danh sách khách. Không đổi phòng và ngày bắt đầu. Hợp đồng đã kết thúc không sửa được (409 `CONTRACT_NOT_ACTIVE`).
+- **Cập nhật người thuê:** xóa các liên kết cũ, flush, rồi chèn lại. Không cập nhật tại chỗ, vì chỉ mục "một người đại diện" sẽ xung đột nếu đổi người đại diện trong cùng lần flush.
+- **Hủy hợp đồng (`DELETE`):** xóa mềm (`deleted_at`). Nếu đang hiệu lực thì trả phòng về trống. Dùng để sửa nhầm, không phải kết thúc bình thường. Từ giai đoạn 6, hợp đồng đã có hóa đơn sẽ không được hủy.
+- **Phòng đã từng có hợp đồng** không xóa được (409 `ROOM_HAS_CONTRACTS`), cơ chế `RoomDeletionGuard`.
+
+### Tiền phòng tháng trả theo ngày (`RentProration`)
+- **Công thức:** số ngày ở trong tháng trả = từ max(ngày bắt đầu, ngày 1 của tháng) đến ngày trả, tính cả hai đầu. Tiền = giá thuê × số ngày ở / số ngày thực của tháng đó (tháng 2 có 28 hoặc 29 ngày).
+- **Làm tròn:** đến 1.000đ, nửa lên (`ROUNDING_UNIT`). Ở đủ cả tháng thì trả đúng giá thuê, không làm tròn.
+- **Chỉ áp dụng cho tháng trả phòng.** Các tháng trước đã được tính theo hóa đơn tháng (giai đoạn 6).
+- **Cần xác nhận với chủ dự án:** làm tròn đến 1.000đ có đúng ý không (CLAUDE.md để ngỏ, chọn 1.000đ là mặc định an toàn).
+
+### Quyết toán khi trả phòng (`SettlementResponse`)
+- **Công thức hiện tại:** hoàn lại = tiền cọc - tiền phòng tháng trả (theo ngày) - chi phí khác. Âm nghĩa là khách còn phải trả thêm.
+- **Chưa có:** điện nước cuối kỳ và công nợ kỳ trước. Hai khoản này sẽ được cộng vào khi có hóa đơn (giai đoạn 6-7). API đã ghi rõ trong tài liệu, frontend hiển thị ghi chú tương ứng.
+- **Cần xác nhận với chủ dự án:** tiền phòng tháng trả có luôn trừ vào cọc không (cách hiện tại), hay tạo thành hóa đơn riêng để khách trả khi trả phòng. Ảnh hưởng đến luồng giai đoạn 6-7.
+- **Xem trước không ghi dữ liệu:** `GET /contracts/{id}/settlement` dùng cùng hàm `settle` với `POST /contracts/{id}/end`, nên hai bên luôn khớp nhau.
+
+### Trạng thái phòng và giới hạn của `RoomService`
+- Thêm `requireOwned`, `findOwnedByIds`, `occupy`, `vacate` để feature hợp đồng đổi trạng thái phòng qua service của `room`, không ghi trực tiếp vào bảng.
+
+### Chưa làm ở giai đoạn 4 (ghi vào `docs/backlog.md`)
+- Xoay khóa mã hóa CCCD, đổi `CRYPTO_KEY` an toàn.
+- Lịch sử thay đổi giá thuê và danh sách khách của hợp đồng (hiện chỉ có giá trị hiện tại).
+- Cảnh báo hợp đồng sắp hết hạn: thuộc dashboard giai đoạn 9.
+- Xuất danh sách khách thuê để khai báo tạm trú: giai đoạn 9.
+
+## Giai đoạn 5: Chốt chỉ số điện nước
+
+### Phạm vi dữ liệu
+- **Bảng `meter_reading`:** mỗi cặp (phòng, dịch vụ điện/nước, kỳ) một dòng, ràng buộc unique như CLAUDE.md. Khóa ngoại ghép tới `room` và `service` để không gắn chỉ số của chủ này vào phòng/dịch vụ của chủ khác.
+- **Số lẻ:** `numeric(12,2)`. Đồng hồ nước thường có số lẻ (ví dụ 20,75 m³). Tiền sẽ làm tròn đến đồng khi tính hóa đơn (giai đoạn 6).
+- **Kỳ:** `YYYY-MM`. "Hiện tại" tính theo múi giờ Asia/Ho_Chi_Minh, nên chốt được tháng mới ngay từ 0h sáng giờ Việt Nam. Không chốt kỳ trong tương lai (`PERIOD_IN_FUTURE`).
+
+### Chỉ số đầu kỳ
+- **Quyết định:** chỉ số đầu kỳ luôn lấy từ chỉ số cuối của kỳ trước (gần nhất trước kỳ đang chốt). Chủ trọ không sửa tay được, tránh lệch số giữa các kỳ.
+- **Khi chưa có kỳ trước** (khách mới vào ở hoặc chưa từng chốt): phải nhập chỉ số đầu. Thiếu thì báo lỗi ở đúng ô.
+
+### Thay đồng hồ
+- **Cách ghi:** đánh dấu "thay đồng hồ", nhập thêm chỉ số cuối của đồng hồ cũ và chỉ số đầu của đồng hồ mới (thường là 0).
+- **Tiêu thụ:** (chỉ số cuối cũ - chỉ số đầu kỳ) + (chỉ số cuối mới - chỉ số đầu mới). Ràng buộc: chỉ số cuối cũ không nhỏ hơn chỉ số đầu kỳ, chỉ số đầu mới không lớn hơn chỉ số cuối kỳ.
+- **Hệ quả:** thêm hai cột nullable `old_meter_final_value` và `new_meter_start_value` (ràng buộc CHECK bắt buộc có đủ cặp khi thay đồng hồ). CLAUDE.md chưa có hai cột này, đã ghi nhận ở đây.
+
+### Lỗi cứng và cảnh báo (điểm lệch so với CLAUDE.md, cần xác nhận)
+- **Chỉ số giảm mà không đánh dấu thay đồng hồ: lỗi cứng, không cho lưu, không có nút "xác nhận".** CLAUDE.md ghi là "cảnh báo", nhưng tiêu thụ âm sẽ làm hóa đơn âm nếu lưu. Chỉ có thể sửa bằng cách đánh dấu thay đồng hồ hoặc sửa số nhập sai.
+- **Tiêu thụ bất thường: cảnh báo, cần xác nhận.** Lớn hơn 3 lần trung bình của tối đa 3 kỳ gần nhất thì không lưu ngay. API trả HTTP 409 kèm `warnings` và không ghi gì. Gửi lại cùng dữ liệu với `confirmWarnings: true` để lưu. Không có lịch sử, hoặc trung bình bằng 0 (phòng để trống nhiều kỳ), thì không cảnh báo.
+- **Ngưỡng 3 lần** là giá trị mặc định (`UsageAnomaly.FACTOR`), chưa cấu hình được. Điều chỉnh sau khi có dữ liệu thật.
+
+### Kỳ cũ và kỳ sau
+- **Không sửa kỳ cũ khi đã có chỉ số kỳ sau** của cùng phòng và dịch vụ. Lý do: chỉ số đầu của kỳ sau lấy từ kỳ cũ, sửa kỳ cũ sẽ làm lệch cả chuỗi.
+- **Hệ quả:** nếu nhập sai kỳ gần nhất, sửa được (vì chưa có kỳ sau). Nếu nhập sai kỳ cũ, phải làm thủ công hoặc mở rộng tính năng sau này (ghi trong backlog).
+
+### Bảng chốt
+- **Hiển thị:** mọi phòng của cơ sở, kể cả phòng trống (phòng bảo trì hoặc vừa trả vẫn có thể cần chốt chỉ số cuối). Mỗi dịch vụ điện, nước một ô.
+- **Gợi ý:** ô chỉ số đầu được điền sẵn từ kỳ trước (`previousAutoFilled`). Khi đã có dòng đã chốt của kỳ đó thì hiện đúng giá trị đã lưu.
+- **Lưu:** một lần cho cả bảng (`PUT /meter-readings/bulk`), trong một giao dịch. Lỗi nằm ở dòng nào thì báo ở dòng đó (`fieldErrors` với đường dẫn `items[i].trường`).
+
+### Ràng buộc đi kèm
+- **Phòng có chỉ số không xóa được** (409 `ROOM_HAS_METER_READINGS`). **Dịch vụ điện/nước có chỉ số không xóa được** (409 `SERVICE_HAS_METER_READINGS`). Cơ chế `RoomDeletionGuard`, `ServiceDeletionGuard`.
+- **Lỗi nghiệp vụ nhiều trường:** `BusinessException` nhận danh sách `FieldError`, nên một lần lưu có thể báo lỗi của nhiều dòng cùng lúc.
+
+### Chưa làm (ghi vào `docs/backlog.md`)
+- Khóa chỉ số sau khi đã lập hóa đơn: sẽ quyết định ở giai đoạn 6.
+- Sửa chỉ số kỳ cũ có kéo theo các kỳ sau: chưa làm.
+- Đơn giá riêng theo phòng (`room_service_override`): chưa làm, chuyển sang giai đoạn 6 khi tính tiền.
+
+## Giai đoạn 6: Sinh hóa đơn
+
+### Cấu trúc hóa đơn
+- **Một hóa đơn cho mỗi hợp đồng mỗi kỳ** (unique contract_id + period). Hóa đơn gồm dòng `RENT` (tiền phòng), `ELECTRIC` và `WATER` (theo số tiêu thụ × đơn giá), `FIXED` (phí cố định như rác, wifi), `PER_PERSON` (theo số người ở), và `DEBT` (công nợ kỳ trước).
+- **Tiền phòng theo ngày:** dùng `RentProration` của giai đoạn 4. Hợp đồng vào giữa tháng hoặc kết thúc giữa tháng thì tính theo ngày ở thực tế.
+- **Hạn thanh toán (`due_date`):** ngày chốt hóa đơn (`billing_day`) của tháng sau. Ví dụ hóa đơn tháng 2, chốt ngày 5, thì hạn là 5/3.
+- **Ngày kết thúc kỳ (`billed_to`):** cuối tháng, hoặc ngày trả phòng nếu hợp đồng kết thúc trong tháng.
+
+### Chạy lại không tạo trùng
+- `POST /invoices/generate` theo kỳ cho cả cơ sở. Chạy lại: hóa đơn chưa có thanh toán được tính lại theo chỉ số mới nhất (`updated`). Hóa đơn đã có thanh toán giữ nguyên và báo trong `skippedPaid`.
+
+### Thiếu chỉ số điện nước
+- **Mặc định chặn:** nếu có phòng chưa chốt chỉ số điện/nước của kỳ, trả 409 `MISSING_METER_READINGS` kèm danh sách phòng, không tạo hóa đơn nào. Không tự đoán tiêu thụ.
+- **Tạo tạm (`allowMissingMeters: true`):** vẫn lập hóa đơn nhưng không có dòng điện/nước của phòng thiếu, và trả cảnh báo trong `meterWarnings`. Chốt chỉ số rồi chạy lại sẽ cập nhật hóa đơn chưa thanh toán.
+
+### Chuyển công nợ (quyết định của chủ dự án)
+- **Cách làm:** công nợ kỳ trước được chuyển sang dòng `DEBT` của hóa đơn kỳ mới, bằng đúng số còn thiếu của hóa đơn ngay trước đó. Hóa đơn ngay trước đó gồm cả chuỗi nợ trước nó, nên chỉ lấy một hóa đơn, không cộng dồn các hóa đơn cũ hơn.
+- **Hóa đơn cũ đã chuyển nợ** (đã có hóa đơn kỳ sau của cùng hợp đồng):
+  - Không thu thêm được. `POST /invoices/{id}/payments` và `DELETE /payments/{id}` trả 409 `INVOICE_CARRIED_OVER`. Mọi thao tác thu tiền thực hiện trên hóa đơn kỳ sau.
+  - Không lập lại kỳ cũ. `generate` bỏ qua hợp đồng này và báo trong `skippedLaterPeriod`. Lý do: sửa kỳ cũ sẽ làm lệch dòng `DEBT` của kỳ sau.
+- **Lý do chọn cách này:** tránh hai lỗi. Lỗi thứ nhất là cộng trùng nợ (kỳ cũ và dòng `DEBT` của kỳ mới cùng được tính). Lỗi thứ hai là dòng `DEBT` bị lệch khi thu tiền kỳ cũ sau khi kỳ mới đã lập.
+- **Đã phát hiện và sửa:** bản đầu tính công nợ bằng tổng mọi hóa đơn chưa trả, làm khoản 3.255.000đ bị tính hai lần (test `carriedDebtIsCountedOnceAndOldInvoiceStopsTakingPayments` kiểm tra điều này).
+
+### Công nợ phòng
+- `GET /invoices/debts?propertyId=` chỉ cộng số còn thiếu của hóa đơn **mới nhất** của mỗi hợp đồng, vì hóa đơn đó đã gồm nợ trước. Sắp theo số nợ giảm dần, chỉ liệt kê phòng đang nợ.
+
+### Hợp đồng đã có hóa đơn
+- Không xóa được (409 `CONTRACT_HAS_INVOICES`). Hủy hợp đồng chỉ dùng khi nhập nhầm, và không được khi đã có hóa đơn.
+
+### Chưa làm (ghi vào `docs/backlog.md`)
+- Đơn giá riêng theo phòng (`room_service_override`).
+- Khóa chỉ số sau khi đã lập hóa đơn.
+- Giao diện cho hóa đơn cũ đã chuyển nợ (hiển thị "đã chuyển sang kỳ sau" thay vì "còn nợ"). Làm ở giai đoạn 7 (frontend) và 8 (trang công khai).
+
+## Giai đoạn 7: Thanh toán và công nợ
+
+### Thu tiền
+- Một hóa đơn có nhiều lần thu (bảng `payment`). Mỗi lần: số tiền (VND nguyên, lớn hơn 0), hình thức (`CASH` hoặc `TRANSFER`), thời điểm thu (mặc định bây giờ), ghi chú tùy chọn.
+- **Không thu vượt số còn nợ:** 409 `PAYMENT_EXCEEDS_DEBT`. Không cho trả dư, để tránh tiền dư không có chỗ ghi nhận.
+- **Khóa hóa đơn** (`PESSIMISTIC_WRITE`) trong lúc thu và hủy thu, để hai thao tác đồng thời không cùng vượt số nợ.
+
+### Trạng thái hóa đơn
+- `paid_amount` và `status` được tính lại từ tổng các lần thu còn hiệu lực, sau mỗi lần thêm hoặc xóa. Không cộng dồn tay, tránh lệch.
+- `UNPAID` khi chưa thu đồng nào, `PARTIAL` khi thu một phần, `PAID` khi đã thu đủ.
+
+### Xóa thu tiền
+- Xóa mềm (`deleted_at`). Lịch sử thu vẫn còn trong DB nhưng bị ẩn khỏi mọi truy vấn. Xóa lần thứ hai trả 404.
+- Chỉ xóa được ở hóa đơn mới nhất của hợp đồng (xem mục chuyển nợ giai đoạn 6).
+
+### Quyền truy cập
+- Thu, xem và hủy thu đều kiểm tra hóa đơn thuộc chủ đang đăng nhập. Chủ khác nhận 404.
+
+### Chưa làm (ghi vào `docs/backlog.md`)
+- **Trừ cọc vào hóa đơn cuối khi trả phòng (cần làm tiếp):** hiện quyết toán đã trừ cọc khi tính tiền hoàn lại, nhưng hóa đơn cuối vẫn để ở trạng thái chưa thu, nên công nợ phòng vẫn hiện số đó. Cần ghi một khoản thu hình thức "trừ cọc" để hai bên khớp nhau.

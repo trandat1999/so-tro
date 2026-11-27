@@ -89,13 +89,14 @@ public class ContractService {
 		if (contracts.existsByOwnerIdAndRoomIdAndStatus(ownerId, room.getId(), ContractStatus.ACTIVE)) {
 			throw BusinessException.conflict("CONTRACT_ALREADY_ACTIVE", "Phòng này đã có hợp đồng đang hiệu lực");
 		}
+		requireValidPlannedEndDate(request.startDate(), request.plannedEndDate());
 		List<Long> tenantIds = distinctTenantIds(request.tenantIds(), request.representativeTenantId());
 		requireTenantsExist(ownerId, tenantIds);
 		requireTenantsFree(ownerId, tenantIds, NO_CONTRACT);
 
 		rooms.occupy(room);
 		Contract contract = contracts.save(new Contract(ownerId, room.getId(), request.startDate(),
-				request.rentPrice(), request.deposit(), request.billingDay()));
+				request.rentPrice(), request.deposit(), request.billingDay(), request.plannedEndDate()));
 		links.saveAll(linksFor(ownerId, contract.getId(), tenantIds, request.representativeTenantId()));
 		return toResponses(ownerId, List.of(contract)).getFirst();
 	}
@@ -104,11 +105,12 @@ public class ContractService {
 	public ContractResponse update(Long ownerId, Long contractId, ContractUpdateRequest request) {
 		Contract contract = requireOwned(ownerId, contractId);
 		requireActive(contract);
+		requireValidPlannedEndDate(contract.getStartDate(), request.plannedEndDate());
 		List<Long> tenantIds = distinctTenantIds(request.tenantIds(), request.representativeTenantId());
 		requireTenantsExist(ownerId, tenantIds);
 		requireTenantsFree(ownerId, tenantIds, contract.getId());
 
-		contract.update(request.rentPrice(), request.deposit(), request.billingDay());
+		contract.update(request.rentPrice(), request.deposit(), request.billingDay(), request.plannedEndDate());
 		// Xóa rồi flush trước khi chèn lại: tránh xung đột khóa chính và chỉ mục "một người đại diện".
 		List<ContractTenant> previous = links.findByIdContractId(contract.getId());
 		links.deleteAll(previous);
@@ -177,6 +179,13 @@ public class ContractService {
 		BigDecimal refund = contract.getDeposit().subtract(applied).subtract(charges);
 		return new SettlementResponse(endDate, figures.finalInvoiceTotal(), figures.outstandingAmount(),
 				contract.getDeposit(), applied, charges, refund, figures.missingMeters());
+	}
+
+	private static void requireValidPlannedEndDate(LocalDate startDate, LocalDate plannedEndDate) {
+		if (plannedEndDate != null && plannedEndDate.isBefore(startDate)) {
+			throw BusinessException.badRequest("INVALID_PLANNED_END_DATE",
+					"Ngày dự kiến hết hạn không được trước ngày bắt đầu hợp đồng");
+		}
 	}
 
 	private static void requireValidEndDate(Contract contract, LocalDate endDate) {

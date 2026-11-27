@@ -35,6 +35,10 @@ public class Contract extends OwnerScopedEntity {
 	@Column(name = "end_date")
 	private LocalDate endDate;
 
+	/** Ngày dự kiến hết hạn (tùy chọn). Không dùng để tính tiền, khác với {@link #endDate}. */
+	@Column(name = "planned_end_date")
+	private LocalDate plannedEndDate;
+
 	@Column(name = "rent_price", nullable = false, precision = 12, scale = 0)
 	private BigDecimal rentPrice;
 
@@ -58,19 +62,20 @@ public class Contract extends OwnerScopedEntity {
 	}
 
 	public Contract(Long ownerId, Long roomId, LocalDate startDate, BigDecimal rentPrice, BigDecimal deposit,
-			int billingDay) {
+			int billingDay, LocalDate plannedEndDate) {
 		super(ownerId);
 		this.roomId = roomId;
 		this.startDate = startDate;
 		this.status = ContractStatus.ACTIVE;
-		update(rentPrice, deposit, billingDay);
+		update(rentPrice, deposit, billingDay, plannedEndDate);
 	}
 
 	/** Chỉ áp dụng cho hợp đồng đang hiệu lực (service kiểm tra trước). */
-	public void update(BigDecimal rentPrice, BigDecimal deposit, int billingDay) {
+	public void update(BigDecimal rentPrice, BigDecimal deposit, int billingDay, LocalDate plannedEndDate) {
 		this.rentPrice = rentPrice;
 		this.deposit = deposit;
 		this.billingDay = billingDay;
+		this.plannedEndDate = plannedEndDate;
 	}
 
 	public void end(LocalDate endDate, Instant at) {
@@ -101,6 +106,10 @@ public class Contract extends OwnerScopedEntity {
 
 	public LocalDate getEndDate() {
 		return endDate;
+	}
+
+	public LocalDate getPlannedEndDate() {
+		return plannedEndDate;
 	}
 
 	public BigDecimal getRentPrice() {

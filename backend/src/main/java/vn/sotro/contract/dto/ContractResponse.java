@@ -14,6 +14,7 @@ public record ContractResponse(
 		ContractStatus status,
 		LocalDate startDate,
 		LocalDate endDate,
+		LocalDate plannedEndDate,
 		BigDecimal rentPrice,
 		BigDecimal deposit,
 		int billingDay,
@@ -23,7 +24,7 @@ public record ContractResponse(
 
 	public static ContractResponse of(Contract contract, String roomCode, List<ContractTenantResponse> tenants) {
 		return new ContractResponse(contract.getId(), contract.getRoomId(), roomCode, contract.getStatus(),
-				contract.getStartDate(), contract.getEndDate(), contract.getRentPrice(), contract.getDeposit(),
+				contract.getStartDate(), contract.getEndDate(), contract.getPlannedEndDate(), contract.getRentPrice(), contract.getDeposit(),
 				contract.getBillingDay(), contract.getEndedAt(), tenants);
 	}
 

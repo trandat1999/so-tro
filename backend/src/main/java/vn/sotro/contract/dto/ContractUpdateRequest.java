@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import vn.sotro.common.VndAmount;
 
@@ -16,6 +17,9 @@ public record ContractUpdateRequest(
 
 		@VndAmount
 		BigDecimal deposit,
+
+		/** Ngày dự kiến hết hạn (tùy chọn). Gửi null để xóa. */
+		LocalDate plannedEndDate,
 
 		@NotNull(message = "Vui lòng nhập ngày chốt hóa đơn")
 		@Min(value = 1, message = "Ngày chốt hóa đơn phải từ 1 đến 28")

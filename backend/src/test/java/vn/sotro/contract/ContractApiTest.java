@@ -293,6 +293,79 @@ class ContractApiTest extends IntegrationTest {
 				.andExpect(jsonPath("$.content[*].id").value(org.hamcrest.Matchers.not(hasItem((int) endedId))));
 	}
 
+	@Test
+	void plannedEndDateIsOptionalAndReturned() throws Exception {
+		TestOwner owner = registerOwner("Chủ trọ");
+		long propertyId = createProperty(owner, "Dãy A");
+		long roomA = createRoom(owner, propertyId, "P101", 1);
+		long roomB = createRoom(owner, propertyId, "P102", 1);
+		long an = createTenant(owner, "Nguyễn Văn An");
+		long binh = createTenant(owner, "Trần Văn Bình");
+
+		createContract(owner, roomA, List.of(an), an, "2027-03-01", 3_000_000)
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.plannedEndDate").doesNotExist());
+		long withPlanned = read(postAs(owner, CONTRACTS, body("roomId", roomB, "startDate", "2027-03-01",
+				"plannedEndDate", "2028-03-01", "rentPrice", 3_000_000, "deposit", 0, "billingDay", 1,
+				"tenantIds", List.of(binh), "representativeTenantId", binh))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.plannedEndDate").value("2028-03-01"))
+				// Ngày dự kiến không phải ngày trả phòng thực tế.
+				.andExpect(jsonPath("$.endDate").doesNotExist())).get("id").asLong();
+
+		getAs(owner, CONTRACT, withPlanned).andExpect(jsonPath("$.plannedEndDate").value("2028-03-01"));
+	}
+
+	@Test
+	void plannedEndDateBeforeStartDateIsRejectedOnCreateAndUpdate() throws Exception {
+		TestOwner owner = registerOwner("Chủ trọ");
+		long propertyId = createProperty(owner, "Dãy A");
+		long roomId = createRoom(owner, propertyId, "P101", 1);
+		long an = createTenant(owner, "Nguyễn Văn An");
+
+		postAs(owner, CONTRACTS, body("roomId", roomId, "startDate", "2027-03-10", "plannedEndDate", "2027-03-09",
+				"rentPrice", 3_000_000, "deposit", 0, "billingDay", 1, "tenantIds", List.of(an),
+				"representativeTenantId", an))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_PLANNED_END_DATE"));
+		// Bằng ngày bắt đầu thì hợp lệ.
+		long contractId = read(postAs(owner, CONTRACTS, body("roomId", roomId, "startDate", "2027-03-10",
+				"plannedEndDate", "2027-03-10", "rentPrice", 3_000_000, "deposit", 0, "billingDay", 1,
+				"tenantIds", List.of(an), "representativeTenantId", an)).andExpect(status().isCreated()))
+				.get("id").asLong();
+
+		putAs(owner, CONTRACT, body("plannedEndDate", "2027-03-01", "rentPrice", 3_000_000, "deposit", 0,
+				"billingDay", 1, "tenantIds", List.of(an), "representativeTenantId", an), contractId)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_PLANNED_END_DATE"));
+	}
+
+	@Test
+	void plannedEndDateCanBeChangedOrClearedWhileActiveButNotAfterEnd() throws Exception {
+		TestOwner owner = registerOwner("Chủ trọ");
+		long propertyId = createProperty(owner, "Dãy A");
+		long roomId = createRoom(owner, propertyId, "P101", 1);
+		long an = createTenant(owner, "Nguyễn Văn An");
+		long contractId = read(createContract(owner, roomId, List.of(an), an, "2027-03-01", 3_000_000)
+				.andExpect(status().isCreated())).get("id").asLong();
+
+		putAs(owner, CONTRACT, body("plannedEndDate", "2027-09-01", "rentPrice", 3_000_000, "deposit", 0,
+				"billingDay", 1, "tenantIds", List.of(an), "representativeTenantId", an), contractId)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.plannedEndDate").value("2027-09-01"));
+		putAs(owner, CONTRACT, body("plannedEndDate", null, "rentPrice", 3_000_000, "deposit", 0,
+				"billingDay", 1, "tenantIds", List.of(an), "representativeTenantId", an), contractId)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.plannedEndDate").doesNotExist());
+
+		postAs(owner, CONTRACT + "/end", body("endDate", "2027-03-20", "otherCharges", 0, "allowMissingMeters", true),
+				contractId).andExpect(status().isOk());
+		putAs(owner, CONTRACT, body("plannedEndDate", "2027-09-01", "rentPrice", 3_000_000, "deposit", 0,
+				"billingDay", 1, "tenantIds", List.of(an), "representativeTenantId", an), contractId)
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("CONTRACT_NOT_ACTIVE"));
+	}
+
 	private long createTenant(TestOwner owner, String fullName) throws Exception {
 		return read(postAs(owner, "/api/v1/tenants", body("fullName", fullName, "phone", randomPhone()))
 				.andExpect(status().isCreated())).get("id").asLong();

@@ -23,6 +23,9 @@ public record ContractCreateRequest(
 		@VndAmount
 		BigDecimal deposit,
 
+		/** Ngày dự kiến hết hạn (tùy chọn), không được trước ngày bắt đầu. */
+		LocalDate plannedEndDate,
+
 		@NotNull(message = "Vui lòng nhập ngày chốt hóa đơn")
 		@Min(value = 1, message = "Ngày chốt hóa đơn phải từ 1 đến 28")
 		@Max(value = 28, message = "Ngày chốt hóa đơn phải từ 1 đến 28")

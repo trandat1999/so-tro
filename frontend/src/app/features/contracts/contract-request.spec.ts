@@ -5,6 +5,8 @@ import {
   buildCreateContractRequest,
   buildUpdateContractRequest,
   contractToTenantSummaries,
+  plannedEndDateValidator,
+  validatePlannedEndDate,
   validateContractTenants,
 } from './contract-request';
 
@@ -106,5 +108,49 @@ describe('contractToTenantSummaries', () => {
 
     expect(tenants.map((t) => t.id)).toEqual([2, 1]);
     expect(representativeId).toBe(2);
+  });
+});
+
+describe('planned end date', () => {
+  const start = new Date(2026, 10, 5);
+
+  it('is omitted from create and update requests when empty', () => {
+    expect('plannedEndDate' in buildCreateContractRequest(7, formValue())).toBe(false);
+    expect(
+      'plannedEndDate' in buildCreateContractRequest(7, formValue({ plannedEndDate: null })),
+    ).toBe(false);
+    expect('plannedEndDate' in buildUpdateContractRequest(formValue())).toBe(false);
+  });
+
+  it('is sent as an ISO local date when chosen', () => {
+    const plannedEndDate = new Date(2027, 4, 4, 23, 30);
+    expect(buildCreateContractRequest(7, formValue({ plannedEndDate })).plannedEndDate).toBe(
+      '2027-05-04',
+    );
+    expect(buildUpdateContractRequest(formValue({ plannedEndDate })).plannedEndDate).toBe(
+      '2027-05-04',
+    );
+  });
+
+  it('is valid when empty, on the start date or after it', () => {
+    expect(validatePlannedEndDate(null, start)).toBeNull();
+    expect(
+      validatePlannedEndDate(new Date(2026, 10, 5, 23, 59), new Date(2026, 10, 5, 8, 0)),
+    ).toBeNull();
+    expect(validatePlannedEndDate(new Date(2027, 10, 5), start)).toBeNull();
+  });
+
+  it('is rejected before the start date with a Vietnamese message', () => {
+    expect(validatePlannedEndDate(new Date(2026, 10, 4), start)).toBe(
+      'Ngày dự kiến hết hạn phải từ ngày bắt đầu trở đi',
+    );
+  });
+
+  it('works as an Angular validator', () => {
+    const validator = plannedEndDateValidator(() => start);
+    expect(validator({ value: new Date(2026, 9, 1) } as never)).toEqual({
+      message: 'Ngày dự kiến hết hạn phải từ ngày bắt đầu trở đi',
+    });
+    expect(validator({ value: null } as never)).toBeNull();
   });
 });

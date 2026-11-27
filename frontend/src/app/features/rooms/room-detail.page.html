@@ -74,6 +74,11 @@
       <div class="kv">
         <span>Ngày vào ở</span><strong>{{ contract.startDate | displayDate }}</strong>
       </div>
+      @if (contract.plannedEndDate) {
+        <div class="kv">
+          <span>Dự kiến hết hạn</span><strong>{{ contract.plannedEndDate | displayDate }}</strong>
+        </div>
+      }
       <div class="kv">
         <span>Giá thuê</span><strong>{{ contract.rentPrice | vnd }} / tháng</strong>
       </div>

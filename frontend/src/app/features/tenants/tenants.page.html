@@ -5,6 +5,38 @@
   </button>
 </div>
 
+@if (store.properties().length > 0) {
+  <section class="panel export">
+    <h3 class="export-title">Khai báo tạm trú</h3>
+    <div class="export-row">
+      <nz-select
+        class="export-property"
+        nzSize="large"
+        aria-label="Chọn cơ sở để xuất danh sách"
+        [ngModel]="exportPropertyId()"
+        (ngModelChange)="chooseExportProperty($event)"
+      >
+        @for (property of store.properties(); track property.id) {
+          <nz-option [nzValue]="property.id" [nzLabel]="property.name" />
+        }
+      </nz-select>
+      <button
+        nz-button
+        nzType="primary"
+        nzSize="large"
+        type="button"
+        class="export-button"
+        [nzLoading]="exporting()"
+        [disabled]="exportPropertyId() === null"
+        (click)="exportResidence()"
+      >
+        <nz-icon nzType="download" /> Xuất khai báo tạm trú
+      </button>
+    </div>
+    <p class="export-note">File mở bằng Excel (chọn UTF-8 nếu cần).</p>
+  </section>
+}
+
 <input
   nz-input
   nzSize="large"

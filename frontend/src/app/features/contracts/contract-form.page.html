@@ -82,6 +82,20 @@
       />
     </app-form-field>
 
+    <app-form-field
+      label="Ngày dự kiến hết hạn"
+      [control]="form.controls.plannedEndDate"
+      hint="Không bắt buộc, dùng để nhắc hợp đồng sắp hết hạn"
+    >
+      <nz-date-picker
+        formControlName="plannedEndDate"
+        nzSize="large"
+        [nzFormat]="dateFormat"
+        [nzAllowClear]="true"
+        [nzDisabledDate]="disabledPlannedEnd"
+      />
+    </app-form-field>
+
     <app-tenant-picker
       [(tenants)]="tenants"
       [(representativeId)]="representativeId"

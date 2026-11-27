@@ -37,3 +37,25 @@
   display: flex;
   justify-content: center;
 }
+
+.export-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.export-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.export-property {
+  flex: 1;
+  min-width: 160px;
+}
+
+.export-note {
+  margin: 8px 0 0;
+  font-size: 16px;
+  color: #595959;
+}

@@ -6,6 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NzAlertModule } from 'ng-zorro-antd/alert';
@@ -18,7 +19,7 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { Observable, finalize, firstValueFrom } from 'rxjs';
 import { APP_PATHS, roomDetailPath } from '../../core/app-paths';
-import { DISPLAY_DATE_FORMAT } from '../../shared/date/dates';
+import { DISPLAY_DATE_FORMAT, parseIsoDate, toIsoDate } from '../../shared/date/dates';
 import { DisplayDatePipe } from '../../shared/date/display-date.pipe';
 import { applyServerErrors, validateForm } from '../../shared/form/form-errors';
 import { FormFieldComponent } from '../../shared/form/form-field.component';
@@ -34,6 +35,7 @@ import {
   buildCreateContractRequest,
   buildUpdateContractRequest,
   contractToTenantSummaries,
+  plannedEndDateValidator,
   validateContractTenants,
 } from './contract-request';
 import { TenantPickerComponent } from './tenant-picker.component';
@@ -130,7 +132,28 @@ export class ContractFormPage implements OnInit {
       1 as number | null,
       [Validators.required, Validators.min(MIN_BILLING_DAY), Validators.max(MAX_BILLING_DAY)],
     ],
+    plannedEndDate: [
+      null as Date | null,
+      [
+        plannedEndDateValidator((control) =>
+          this.startDateFor(control.parent?.get('startDate')?.value),
+        ),
+      ],
+    ],
   });
+
+  /** Không cho chọn ngày dự kiến hết hạn trước ngày bắt đầu (so theo ngày). */
+  protected readonly disabledPlannedEnd = (date: Date): boolean => {
+    const start = this.startDateFor(this.form.controls.startDate.value);
+    return start !== null && toIsoDate(date) < toIsoDate(start);
+  };
+
+  constructor() {
+    // Đổi ngày bắt đầu thì kiểm tra lại ngày dự kiến hết hạn.
+    this.form.controls.startDate.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.form.controls.plannedEndDate.updateValueAndValidity());
+  }
 
   ngOnInit(): void {
     void this.load();
@@ -183,6 +206,15 @@ export class ContractFormPage implements OnInit {
     });
   }
 
+  /** Khi sửa hợp đồng, ngày bắt đầu lấy từ hợp đồng (không đổi được); khi tạo thì lấy từ ô chọn ngày. */
+  private startDateFor(formValue: Date | null | undefined): Date | null {
+    if (this.isEdit) {
+      const iso = this.contract()?.startDate;
+      return iso ? parseIsoDate(iso) : null;
+    }
+    return formValue ?? null;
+  }
+
   private async loadRoom(): Promise<void> {
     const propertyId = this.propertyId() ?? this.store.currentId();
     if (propertyId === null || this.roomId === null) {
@@ -205,6 +237,7 @@ export class ContractFormPage implements OnInit {
       rentPrice: contract.rentPrice,
       deposit: contract.deposit,
       billingDay: contract.billingDay,
+      plannedEndDate: contract.plannedEndDate ? parseIsoDate(contract.plannedEndDate) : null,
     });
   }
 }

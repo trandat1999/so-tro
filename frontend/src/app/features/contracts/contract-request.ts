@@ -1,3 +1,4 @@
+import { AbstractControl, ValidationErrors } from '@angular/forms';
 import { toIsoDate } from '../../shared/date/dates';
 import { TenantSummary } from '../tenants/tenant.models';
 import {
@@ -13,6 +14,8 @@ export interface ContractFormValue {
   rentPrice: number | null;
   deposit: number | null;
   billingDay: number | null;
+  /** Ngày dự kiến hết hạn, không bắt buộc. */
+  plannedEndDate?: Date | null;
   tenants: TenantSummary[];
   representativeId: number | null;
 }
@@ -35,15 +38,41 @@ export function validateContractTenants(
   return null;
 }
 
-/** Tiền cọc bỏ trống được hiểu là 0 (không đặt cọc). */
+export const PLANNED_END_BEFORE_START_MESSAGE = 'Ngày dự kiến hết hạn phải từ ngày bắt đầu trở đi';
+
+/**
+ * Kiểm tra ngày dự kiến hết hạn như backend: bỏ trống là hợp lệ, có thì phải cùng ngày hoặc sau ngày bắt đầu.
+ * So sánh theo ngày (không theo giờ). Trả về thông báo tiếng Việt hoặc null nếu hợp lệ.
+ */
+export function validatePlannedEndDate(
+  plannedEndDate: Date | null | undefined,
+  startDate: Date | null | undefined,
+): string | null {
+  if (!plannedEndDate || !startDate) return null;
+  return toIsoDate(plannedEndDate) < toIsoDate(startDate) ? PLANNED_END_BEFORE_START_MESSAGE : null;
+}
+
+/** Validator của Angular; thông báo nằm ở khóa "message" để FormFieldComponent hiển thị. */
+export function plannedEndDateValidator(getStartDate: (control: AbstractControl) => Date | null) {
+  return (control: AbstractControl<Date | null>): ValidationErrors | null => {
+    const message = validatePlannedEndDate(control.value, getStartDate(control));
+    return message ? { message } : null;
+  };
+}
+
+/**
+ * Tiền cọc bỏ trống được hiểu là 0 (không đặt cọc). Ngày dự kiến hết hạn bỏ trống thì không gửi trường này.
+ */
 function sharedFields(value: ContractFormValue): UpdateContractRequest {
-  return {
+  const request: UpdateContractRequest = {
     rentPrice: value.rentPrice ?? 0,
     deposit: value.deposit ?? 0,
     billingDay: value.billingDay ?? 1,
     tenantIds: value.tenants.map((tenant) => tenant.id),
     representativeTenantId: value.representativeId ?? 0,
   };
+  if (value.plannedEndDate) request.plannedEndDate = toIsoDate(value.plannedEndDate);
+  return request;
 }
 
 export function buildCreateContractRequest(

@@ -72,6 +72,24 @@ class VietQrBanksTest {
 	}
 
 	@Test
+	void everySupportedBankNameResolvesToItsOwnBin() {
+		var banks = VietQrBanks.supportedBanks();
+		assertThat(banks).isNotEmpty();
+		for (VietQrBanks.Bank bank : banks) {
+			assertThat(bank.fullName()).as(bank.name()).isNotBlank();
+			assertThat(VietQrBanks.binFor(bank.name())).as(bank.name()).contains(bank.bin());
+		}
+		assertThat(banks.stream().map(VietQrBanks.Bank::bin).distinct().count()).isEqualTo(banks.size());
+		assertThat(banks.stream().map(VietQrBanks.Bank::name).distinct().count()).isEqualTo(banks.size());
+	}
+
+	@Test
+	void supportedBanksAreSortedByNameIgnoringCase() {
+		var names = VietQrBanks.supportedBanks().stream().map(VietQrBanks.Bank::name).toList();
+		assertThat(names).isSortedAccordingTo(String.CASE_INSENSITIVE_ORDER);
+	}
+
+	@Test
 	void wordBoundariesPreventAccidentalMatches() {
 		// "mb" chỉ khớp khi là một từ riêng, không khớp bên trong từ khác.
 		assertThat(VietQrBanks.binFor("Tombstone Bank")).isEmpty();

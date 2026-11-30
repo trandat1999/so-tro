@@ -2,6 +2,7 @@ package vn.sotro.invoice;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -29,53 +30,149 @@ public final class VietQrBanks {
 	/** BIN → các alias (đã bỏ dấu, chữ thường, cách nhau bằng khoảng trắng). */
 	private static final Map<String, List<String>> ALIASES = new LinkedHashMap<>();
 
+	/** Danh sách ngân hàng hiển thị cho chủ trọ chọn (cùng bảng với {@link #ALIASES}). */
+	private static final List<Bank> BANKS = new ArrayList<>();
+
 	static {
-		bank("970415", "vietinbank", "vietin bank", "icb");
-		bank("970436", "vietcombank", "vietcom bank", "vcb", "ngoai thuong");
-		bank("970418", "bidv", "dau tu va phat trien", "dau tu phat trien");
-		bank("970405", "agribank", "vba", "nong nghiep va phat trien nong thon", "nong nghiep");
-		bank("970448", "ocb", "phuong dong");
-		bank("970422", "mb", "mbbank", "mb bank", "quan doi");
-		bank("970407", "techcombank", "tcb", "ky thuong");
-		bank("970416", "acb", "a chau");
-		bank("970432", "vpbank", "vp bank", "vpb", "viet nam thinh vuong");
-		bank("970423", "tpbank", "tp bank", "tpb", "tien phong");
-		bank("970403", "sacombank", "stb");
-		bank("970437", "hdbank", "hd bank", "hdb");
-		bank("970454", "vietcapitalbank", "viet capital bank", "vccb", "ban viet");
-		bank("970429", "scb");
-		bank("970441", "vib", "quoc te");
-		bank("970443", "shb", "sai gon ha noi");
-		bank("970431", "eximbank", "eib", "xuat nhap khau");
-		bank("970426", "msb", "maritime bank", "maritimebank", "hang hai");
-		bank("970400", "saigonbank", "sai gon bank", "sai gon cong thuong");
-		bank("970409", "bacabank", "bac a bank", "bab", "bac a");
-		bank("970412", "pvcombank", "pvcom bank", "pvcb", "dai chung viet nam");
-		bank("970414", "mbv", "viet nam hien dai");
-		bank("970419", "ncb", "quoc dan");
-		bank("970424", "shinhan", "shinhanbank", "shinhan bank", "shbvn");
-		bank("970425", "abbank", "ab bank", "abb", "an binh");
-		bank("970427", "vietabank", "viet a bank", "vab", "viet a");
-		bank("970428", "namabank", "nam a bank", "nab", "nam a");
-		bank("970430", "pgbank", "pg bank", "pgb", "thinh vuong va phat trien");
-		bank("970433", "vietbank", "viet bank", "viet nam thuong tin");
-		bank("970438", "baovietbank", "bao viet bank", "bvb", "bao viet");
-		bank("970440", "seabank", "sea bank", "seab", "dong nam a");
-		bank("970446", "coopbank", "co op bank", "hop tac xa");
-		bank("970449", "lpbank", "lp bank", "lpb", "loc phat", "lienvietpostbank", "lien viet post bank");
-		bank("970452", "kienlongbank", "kien long bank", "klb", "kien long");
-		bank("668888", "kbank", "kasikornbank", "kasikorn");
-		bank("970434", "indovinabank", "indovina bank", "ivb", "indovina");
-		bank("422589", "cimb");
-		bank("970457", "woori");
-		bank("970444", "cbbank", "cb bank", "cbb");
+		bank("970415", "VietinBank",
+				"Ngân hàng TMCP Công thương Việt Nam",
+				"vietinbank", "vietin bank", "icb");
+		bank("970436", "Vietcombank",
+				"Ngân hàng TMCP Ngoại Thương Việt Nam",
+				"vietcombank", "vietcom bank", "vcb", "ngoai thuong");
+		bank("970418", "BIDV",
+				"Ngân hàng TMCP Đầu tư và Phát triển Việt Nam",
+				"bidv", "dau tu va phat trien", "dau tu phat trien");
+		bank("970405", "Agribank",
+				"Ngân hàng Nông nghiệp và Phát triển Nông thôn Việt Nam",
+				"agribank", "vba", "nong nghiep va phat trien nong thon", "nong nghiep");
+		bank("970448", "OCB",
+				"Ngân hàng TMCP Phương Đông",
+				"ocb", "phuong dong");
+		bank("970422", "MBBank",
+				"Ngân hàng TMCP Quân đội",
+				"mb", "mbbank", "mb bank", "quan doi");
+		bank("970407", "Techcombank",
+				"Ngân hàng TMCP Kỹ thương Việt Nam",
+				"techcombank", "tcb", "ky thuong");
+		bank("970416", "ACB",
+				"Ngân hàng TMCP Á Châu",
+				"acb", "a chau");
+		bank("970432", "VPBank",
+				"Ngân hàng TMCP Việt Nam Thịnh Vượng",
+				"vpbank", "vp bank", "vpb", "viet nam thinh vuong");
+		bank("970423", "TPBank",
+				"Ngân hàng TMCP Tiên Phong",
+				"tpbank", "tp bank", "tpb", "tien phong");
+		bank("970403", "Sacombank",
+				"Ngân hàng TMCP Sài Gòn Tài Lộc",
+				"sacombank", "stb");
+		bank("970437", "HDBank",
+				"Ngân hàng TMCP Phát triển Thành phố Hồ Chí Minh",
+				"hdbank", "hd bank", "hdb");
+		bank("970454", "VietCapitalBank",
+				"Ngân hàng TMCP Bản Việt",
+				"vietcapitalbank", "viet capital bank", "vccb", "ban viet");
+		bank("970429", "SCB",
+				"Ngân hàng TMCP Sài Gòn",
+				"scb");
+		bank("970441", "VIB",
+				"Ngân hàng TMCP Quốc tế Việt Nam",
+				"vib", "quoc te");
+		bank("970443", "SHB",
+				"Ngân hàng TMCP Sài Gòn - Hà Nội",
+				"shb", "sai gon ha noi");
+		bank("970431", "Eximbank",
+				"Ngân hàng TMCP Xuất Nhập khẩu Việt Nam",
+				"eximbank", "eib", "xuat nhap khau");
+		bank("970426", "MSB",
+				"Ngân hàng TMCP Hàng Hải",
+				"msb", "maritime bank", "maritimebank", "hang hai");
+		bank("970400", "SaigonBank",
+				"Ngân hàng TMCP Sài Gòn Công Thương",
+				"saigonbank", "sai gon bank", "sai gon cong thuong");
+		bank("970409", "BacABank",
+				"Ngân hàng TMCP Bắc Á",
+				"bacabank", "bac a bank", "bab", "bac a");
+		bank("970412", "PVcomBank",
+				"Ngân hàng TMCP Đại Chúng Việt Nam",
+				"pvcombank", "pvcom bank", "pvcb", "dai chung viet nam");
+		bank("970414", "MBV",
+				"Ngân hàng TNHH MTV Việt Nam Hiện Đại",
+				"mbv", "viet nam hien dai");
+		bank("970419", "NCB",
+				"Ngân hàng TMCP Quốc Dân",
+				"ncb", "quoc dan");
+		bank("970424", "ShinhanBank",
+				"Ngân hàng TNHH MTV Shinhan Việt Nam",
+				"shinhan", "shinhanbank", "shinhan bank", "shbvn");
+		bank("970425", "ABBANK",
+				"Ngân hàng TMCP An Bình",
+				"abbank", "ab bank", "abb", "an binh");
+		bank("970427", "VietABank",
+				"Ngân hàng TMCP Việt Á",
+				"vietabank", "viet a bank", "vab", "viet a");
+		bank("970428", "NamABank",
+				"Ngân hàng TMCP Nam Á",
+				"namabank", "nam a bank", "nab", "nam a");
+		bank("970430", "PGBank",
+				"Ngân hàng TMCP Thịnh vượng và Phát triển",
+				"pgbank", "pg bank", "pgb", "thinh vuong va phat trien");
+		bank("970433", "VietBank",
+				"Ngân hàng TMCP Việt Nam Thương Tín",
+				"vietbank", "viet bank", "viet nam thuong tin");
+		bank("970438", "BaoVietBank",
+				"Ngân hàng TMCP Bảo Việt",
+				"baovietbank", "bao viet bank", "bvb", "bao viet");
+		bank("970440", "SeABank",
+				"Ngân hàng TMCP Đông Nam Á",
+				"seabank", "sea bank", "seab", "dong nam a");
+		bank("970446", "COOPBANK",
+				"Ngân hàng Hợp tác xã Việt Nam",
+				"coopbank", "co op bank", "hop tac xa");
+		bank("970449", "LPBank",
+				"Ngân hàng TMCP Lộc Phát Việt Nam",
+				"lpbank", "lp bank", "lpb", "loc phat", "lienvietpostbank", "lien viet post bank");
+		bank("970452", "KienLongBank",
+				"Ngân hàng TMCP Kiên Long",
+				"kienlongbank", "kien long bank", "klb", "kien long");
+		bank("668888", "KBank",
+				"Ngân hàng Đại chúng TNHH Kasikornbank",
+				"kbank", "kasikornbank", "kasikorn");
+		bank("970434", "IndovinaBank",
+				"Ngân hàng TNHH Indovina",
+				"indovinabank", "indovina bank", "ivb", "indovina");
+		bank("422589", "CIMB",
+				"Ngân hàng TNHH MTV CIMB Việt Nam",
+				"cimb");
+		bank("970457", "Woori",
+				"Ngân hàng TNHH MTV Woori Việt Nam",
+				"woori");
+		bank("970444", "CBBank",
+				"Ngân hàng Thương mại trách nhiệm hữu hạn một thành viên Ngoại thương Công nghệ số (Vietcombank Neo Limited)",
+				"cbbank", "cb bank", "cbb");
 	}
 
 	private VietQrBanks() {
 	}
 
-	private static void bank(String bin, String... aliases) {
+	private static void bank(String bin, String name, String fullName, String... aliases) {
 		ALIASES.put(bin, List.of(aliases));
+		BANKS.add(new Bank(name, fullName, bin));
+	}
+
+	/**
+	 * Một ngân hàng hỗ trợ tạo QR. {@code name} là tên chuẩn để lưu vào {@code property.bank_name}: luôn được
+	 * {@link #binFor(String)} nhận ra đúng {@code bin} này.
+	 */
+	public record Bank(String name, String fullName, String bin) {
+	}
+
+	/** Mọi ngân hàng đã ánh xạ được sang BIN, sắp theo tên (không phân biệt hoa thường). */
+	public static List<Bank> supportedBanks() {
+		return BANKS.stream()
+				.sorted(Comparator.comparing((Bank b) -> b.name().toLowerCase(Locale.ROOT)).thenComparing(Bank::bin))
+				.toList();
 	}
 
 	/** Mã BIN của ngân hàng, hoặc rỗng nếu không nhận ra (hoặc mơ hồ). */

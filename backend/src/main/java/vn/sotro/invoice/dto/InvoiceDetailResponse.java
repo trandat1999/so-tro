@@ -21,7 +21,7 @@ public record InvoiceDetailResponse(
 		LocalDate dueDate,
 		LocalDate billedTo,
 		String publicToken,
-		/** Đã có hóa đơn kỳ sau của cùng hợp đồng: công nợ đã chuyển sang kỳ đó. */
+		/** Công nợ còn lại của hóa đơn này đã chuyển sang hóa đơn kỳ sau (có hóa đơn kỳ sau VÀ còn nợ). */
 		boolean carriedOver,
 		String carriedToPeriod,
 		List<Line> lines
@@ -31,7 +31,9 @@ public record InvoiceDetailResponse(
 			BigDecimal amount) {
 	}
 
-	public static InvoiceDetailResponse from(Invoice invoice, String roomCode, String carriedToPeriod) {
+	/** @param nextPeriod kỳ sớm nhất sau kỳ của hóa đơn (cùng hợp đồng), null nếu chưa có */
+	public static InvoiceDetailResponse from(Invoice invoice, String roomCode, String nextPeriod) {
+		String carriedToPeriod = invoice.carriedToPeriod(nextPeriod);
 		List<Line> lines = invoice.getLines().stream()
 				.map(InvoiceDetailResponse::toLine)
 				.toList();

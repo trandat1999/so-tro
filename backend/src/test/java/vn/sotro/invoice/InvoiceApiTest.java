@@ -459,4 +459,27 @@ class InvoiceApiTest extends IntegrationTest {
 				.andExpect(jsonPath("$.carriedToPeriod").doesNotExist());
 	}
 
+	@Test
+	void fullyPaidOldInvoiceIsNotCarriedOverEvenWhenNextPeriodExists() throws Exception {
+		Site site = newSite();
+		startContract(site, site.roomId(), "2026-01-01", "3000000");
+		firstReadings(site, site.roomId(), "2026-01");
+		readings(site, site.roomId(), "2026-02", 150, 13, null, null).andExpect(status().isOk());
+		readings(site, site.roomId(), "2026-03", 150, 13, null, null).andExpect(status().isOk());
+		generate(site, "2026-02", false);
+		long februaryId = invoiceFor(site, "2026-02").get("id").asLong();
+		postAs(site.owner(), "/api/v1/invoices/{id}/payments", body("amount", 3_255_000, "method", "CASH"),
+				februaryId).andExpect(status().isCreated());
+		generate(site, "2026-03", false);
+
+		// Nợ đã trả đủ nên không có gì chuyển sang kỳ sau, dù kỳ sau đã tồn tại.
+		getAs(site.owner(), INVOICE, februaryId)
+				.andExpect(jsonPath("$.status").value("PAID"))
+				.andExpect(jsonPath("$.carriedOver").value(false))
+				.andExpect(jsonPath("$.carriedToPeriod").doesNotExist());
+		// Hóa đơn kỳ sau không mang nợ cũ (đã trả đủ).
+		long marchId = invoiceFor(site, "2026-03").get("id").asLong();
+		getAs(site.owner(), INVOICE, marchId).andExpect(jsonPath("$.carriedOver").value(false));
+	}
+
 }

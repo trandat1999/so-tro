@@ -178,6 +178,22 @@ class PublicInvoiceApiTest extends IntegrationTest {
 	}
 
 	@Test
+	void fullyPaidOldInvoiceIsNotCarriedOverEvenWhenNextPeriodExists() throws Exception {
+		Site site = newSite();
+		generate(site, "2026-02");
+		JsonNode february = staffInvoice(site, "2026-02");
+		postAs(site.owner(), "/api/v1/invoices/{id}/payments", body("amount", 3_000_000, "method", "CASH"),
+				february.get("id").asLong()).andExpect(status().isCreated());
+		generate(site, "2026-03");
+
+		publicGet(february.get("publicToken").asString()).andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("PAID"))
+				.andExpect(jsonPath("$.carriedOver").value(false))
+				.andExpect(jsonPath("$.carriedToPeriod").doesNotExist())
+				.andExpect(jsonPath("$.qrImageUrl").doesNotExist());
+	}
+
+	@Test
 	void paidInvoiceHasNoQr() throws Exception {
 		Site site = newSite();
 		generate(site, "2026-02");

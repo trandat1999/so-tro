@@ -43,7 +43,8 @@ public class PublicInvoiceService {
 		Long ownerId = invoice.getOwnerId();
 		Room room = rooms.requireOwned(ownerId, invoice.getRoomId());
 		Property property = properties.requireOwned(ownerId, room.getPropertyId());
-		String carriedToPeriod = invoices.findNextPeriod(ownerId, invoice.getContractId(), invoice.getPeriod());
+		String carriedToPeriod = invoice.carriedToPeriod(
+				invoices.findNextPeriod(ownerId, invoice.getContractId(), invoice.getPeriod()));
 		boolean carriedOver = carriedToPeriod != null;
 
 		String transferContent = TransferContent.forInvoice(room.getCode(), invoice.getPeriod());

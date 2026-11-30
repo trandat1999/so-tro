@@ -101,6 +101,17 @@ public class Invoice extends OwnerScopedEntity {
 		return totalAmount.subtract(paidAmount);
 	}
 
+	/**
+	 * Kỳ của hóa đơn mà công nợ của hóa đơn này đã chuyển sang, hoặc null nếu chưa chuyển.
+	 * "Đã chuyển nợ" nghĩa là có hóa đơn kỳ sau của cùng hợp đồng VÀ hóa đơn này còn nợ; hóa đơn đã trả đủ
+	 * thì không có nợ nào để chuyển nên không bao giờ được coi là đã chuyển.
+	 *
+	 * @param nextPeriod kỳ sớm nhất sau kỳ này của cùng hợp đồng, null nếu chưa có hóa đơn kỳ sau
+	 */
+	public String carriedToPeriod(String nextPeriod) {
+		return nextPeriod != null && outstanding().signum() > 0 ? nextPeriod : null;
+	}
+
 	/** Cập nhật số đã thu theo tổng các lần thanh toán còn hiệu lực, và trạng thái theo đó. */
 	public void applyPaidAmount(BigDecimal paid) {
 		this.paidAmount = paid;

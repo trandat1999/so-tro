@@ -169,6 +169,21 @@ describe('PublicInvoicePage', () => {
     expect(content).not.toContain('Còn phải trả');
   });
 
+  it('does not say the debt moved when the invoice is already fully paid, even if the backend flags it', async () => {
+    const el = await render(
+      ok({
+        ...INVOICE,
+        status: 'PAID',
+        paidAmount: 2437500,
+        outstandingAmount: 0,
+        carriedOver: true,
+        carriedToPeriod: '2026-12',
+      }),
+    );
+    expect(text(el)).not.toContain('Công nợ đã được chuyển');
+    expect(text(el)).toContain('Đã thu đủ');
+  });
+
   it('thanks the tenant and hides payment instructions when fully paid', async () => {
     const el = await render(
       ok({ ...INVOICE, status: 'PAID', paidAmount: 2437500, outstandingAmount: 0 }),

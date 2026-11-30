@@ -89,7 +89,7 @@
               <span>Đã thanh toán</span
               ><strong class="total-value">{{ inv.paidAmount | vnd }}</strong>
             </div>
-            @if (!inv.carriedOver) {
+            @if (!carried()) {
               <div class="total-row owe" [class.paid]="inv.outstandingAmount <= 0">
                 <span>Còn phải trả</span>
                 <strong class="owe-value">{{ inv.outstandingAmount | vnd }}</strong>
@@ -98,7 +98,7 @@
           </div>
         </section>
 
-        @if (inv.carriedOver) {
+        @if (carried()) {
           <section class="card notice" role="status">
             <h2 class="card-title">Công nợ đã được chuyển</h2>
             <p class="notice-text">

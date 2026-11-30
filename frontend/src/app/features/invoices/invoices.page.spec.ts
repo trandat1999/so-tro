@@ -188,7 +188,7 @@ describe('InvoicesPage', () => {
       ...LIST,
       content: [
         { ...LIST.content[0], carriedOver: true, carriedToPeriod: '2026-12' },
-        LIST.content[1],
+        { ...LIST.content[1], carriedOver: true, carriedToPeriod: '2026-12' },
       ],
     });
     await fixture.whenStable();
@@ -200,11 +200,13 @@ describe('InvoicesPage', () => {
     expect(carried).toContain('Đã chuyển nợ sang tháng 12/2026');
     expect(carried).toContain('Còn nợĐã chuyển');
     expect(carried).not.toContain('1.500.000đ');
+    // Hóa đơn đã thu đủ dù backend gắn cờ vẫn không hiện nhãn chuyển nợ.
     expect(normal).not.toContain('Đã chuyển nợ');
+    expect(normal).toContain('Còn nợ0đ');
     expect(el.querySelectorAll('.invoice .owe')).toHaveLength(0);
   });
 
-  it('asks for open invoices only with the \"Chưa thu đủ\" filter', async () => {
+  it('asks for open invoices only with the Chưa thu đủ filter', async () => {
     const select = fixture.componentInstance as unknown as { changeStatus(s: string): void };
     select.changeStatus('OPEN');
     await fixture.whenStable();

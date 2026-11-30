@@ -30,7 +30,7 @@ import {
   extractMissingMeters,
   summarizeGenerate,
 } from './generate-result';
-import { carriedOverLabel } from './carried-over';
+import { carriedOverLabel, isDebtCarriedOver } from './carried-over';
 import { InvoiceApi } from './invoice.api';
 import {
   INVOICE_PAGE_SIZE,
@@ -101,6 +101,7 @@ export class InvoicesPage {
   protected readonly loadFailed = signal(false);
 
   protected readonly carriedOverLabel = carriedOverLabel;
+  protected readonly isCarried = isDebtCarriedOver;
 
   protected readonly generating = signal(false);
   protected readonly summary = signal<GenerateSummary | null>(null);

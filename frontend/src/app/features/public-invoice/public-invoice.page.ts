@@ -23,6 +23,7 @@ import { invoiceSharePayload } from '../../shared/share/invoice-share';
 import { ShareService } from '../../shared/share/share.service';
 import { INVOICE_STATUS_COLORS, INVOICE_STATUS_LABELS } from '../invoices/invoice.models';
 import { lineMath, lineTypeLabel } from '../invoices/invoice-lines';
+import { isDebtCarriedOver } from '../invoices/carried-over';
 import { PAYMENT_METHOD_LABELS } from '../payments/payment.models';
 import { PublicInvoiceApi } from './public-invoice.api';
 import { PublicInvoice, PublicInvoiceLine } from './public-invoice.models';
@@ -69,7 +70,18 @@ export class PublicInvoicePage implements OnInit, OnDestroy {
   /** Còn phải trả và chưa chuyển nợ: lúc này mới cần hướng dẫn chuyển khoản. */
   protected readonly needsPayment = computed(() => {
     const invoice = this.invoice();
-    return !!invoice && !invoice.carriedOver && invoice.outstandingAmount > 0;
+    return !!invoice && !this.carried() && invoice.outstandingAmount > 0;
+  });
+  /** Đã chuyển nợ sang kỳ sau và còn nợ: không cần chuyển khoản cho hóa đơn này nữa. */
+  protected readonly carried = computed(() => {
+    const invoice = this.invoice();
+    return (
+      !!invoice &&
+      isDebtCarriedOver({
+        carriedOver: invoice.carriedOver,
+        outstanding: invoice.outstandingAmount,
+      })
+    );
   });
 
   ngOnInit(): void {

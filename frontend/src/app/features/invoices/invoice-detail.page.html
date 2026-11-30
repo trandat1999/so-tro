@@ -19,7 +19,7 @@
       <h2 class="panel-title">Phòng {{ inv.roomCode }} · {{ formatPeriod(inv.period) }}</h2>
       <nz-tag [nzColor]="statusColors[inv.status]">{{ statusLabels[inv.status] }}</nz-tag>
     </div>
-    @if (inv.carriedOver) {
+    @if (isCarried(inv)) {
       <nz-tag class="carried-tag" nzColor="gold">{{
         carriedOverLabel(inv.carriedToPeriod)
       }}</nz-tag>
@@ -68,7 +68,7 @@
       </div>
     </div>
 
-    @if (inv.carriedOver) {
+    @if (isCarried(inv)) {
       <p class="carried-note" role="status">
         Công nợ của hóa đơn này đã chuyển sang hóa đơn
         {{ formatPeriod(inv.carriedToPeriod) || 'kỳ sau' }}. Hãy ghi nhận thanh toán ở hóa đơn mới

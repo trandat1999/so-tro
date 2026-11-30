@@ -181,6 +181,22 @@ describe('InvoiceDetailPage', () => {
     expect(text(el)).not.toContain('Hóa đơn đã thu đủ');
   });
 
+  it('does not mark a fully paid invoice as carried over even if the backend flags it', async () => {
+    const el = await render(
+      {
+        ...INVOICE,
+        paidAmount: 2437500,
+        outstanding: 0,
+        status: 'PAID',
+        carriedOver: true,
+        carriedToPeriod: '2026-12',
+      },
+      [],
+    );
+    expect(el.querySelector('.carried-tag')).toBeNull();
+    expect(text(el)).toContain('Hóa đơn đã thu đủ');
+  });
+
   it('deletes a payment after confirmation and reloads the invoice', async () => {
     const el = await render(INVOICE, [
       {

@@ -99,3 +99,11 @@ nz-select {
   display: flex;
   gap: 8px;
 }
+
+// Danh sách ngân hàng: tên đầy đủ dài, cho xuống dòng thay vì cắt bằng dấu ... trên điện thoại.
+.bank-dropdown .ant-select-item-option-content {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+

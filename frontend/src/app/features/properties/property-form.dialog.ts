@@ -51,6 +51,7 @@ export interface PropertyFormData {
           formControlName="bankName"
           nzSize="large"
           nzShowSearch
+          nzDropdownClassName="bank-dropdown"
           nzAllowClear
           nzPlaceHolder="Chọn ngân hàng"
           [nzLoading]="loadingBanks()"

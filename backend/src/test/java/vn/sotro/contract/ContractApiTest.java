@@ -341,6 +341,35 @@ class ContractApiTest extends IntegrationTest {
 	}
 
 	@Test
+	void plannedEndDateIsClearedWhenFieldIsAbsentOrExplicitNull() throws Exception {
+		TestOwner owner = registerOwner("Chủ trọ");
+		long propertyId = createProperty(owner, "Dãy A");
+		long roomId = createRoom(owner, propertyId, "P101", 1);
+		long an = createTenant(owner, "Nguyễn Văn An");
+		long contractId = read(postAs(owner, CONTRACTS, body("roomId", roomId, "startDate", "2027-03-01",
+				"plannedEndDate", "2028-03-01", "rentPrice", 3_000_000, "deposit", 0, "billingDay", 1,
+				"tenantIds", List.of(an), "representativeTenantId", an)).andExpect(status().isCreated()))
+				.get("id").asLong();
+
+		// Bỏ hẳn trường plannedEndDate (frontend xóa bằng cách không gửi): ngày bị xóa.
+		putAs(owner, CONTRACT, body("rentPrice", 3_000_000, "deposit", 0, "billingDay", 1,
+				"tenantIds", List.of(an), "representativeTenantId", an), contractId)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.plannedEndDate").doesNotExist());
+		getAs(owner, CONTRACT, contractId).andExpect(jsonPath("$.plannedEndDate").doesNotExist());
+
+		// Đặt lại rồi xóa bằng null tường minh.
+		putAs(owner, CONTRACT, body("plannedEndDate", "2028-06-01", "rentPrice", 3_000_000, "deposit", 0,
+				"billingDay", 1, "tenantIds", List.of(an), "representativeTenantId", an), contractId)
+				.andExpect(jsonPath("$.plannedEndDate").value("2028-06-01"));
+		putAs(owner, CONTRACT, body("plannedEndDate", null, "rentPrice", 3_000_000, "deposit", 0,
+				"billingDay", 1, "tenantIds", List.of(an), "representativeTenantId", an), contractId)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.plannedEndDate").doesNotExist());
+		getAs(owner, CONTRACT, contractId).andExpect(jsonPath("$.plannedEndDate").doesNotExist());
+	}
+
+	@Test
 	void plannedEndDateCanBeChangedOrClearedWhileActiveButNotAfterEnd() throws Exception {
 		TestOwner owner = registerOwner("Chủ trọ");
 		long propertyId = createProperty(owner, "Dãy A");

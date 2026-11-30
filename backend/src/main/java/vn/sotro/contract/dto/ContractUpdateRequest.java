@@ -18,7 +18,7 @@ public record ContractUpdateRequest(
 		@VndAmount
 		BigDecimal deposit,
 
-		/** Ngày dự kiến hết hạn (tùy chọn). Gửi null để xóa. */
+		/** Ngày dự kiến hết hạn (tùy chọn). PUT thay thế toàn bộ: bỏ trống trường này hoặc gửi null đều xóa ngày. */
 		LocalDate plannedEndDate,
 
 		@NotNull(message = "Vui lòng nhập ngày chốt hóa đơn")

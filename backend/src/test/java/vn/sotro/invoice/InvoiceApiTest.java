@@ -482,4 +482,47 @@ class InvoiceApiTest extends IntegrationTest {
 		getAs(site.owner(), INVOICE, marchId).andExpect(jsonPath("$.carriedOver").value(false));
 	}
 
+	@Test
+	void listItemsExposeCarryOverFlagsPerSemantics() throws Exception {
+		Site site = newSite();
+		startContract(site, site.roomId(), "2026-01-01", "3000000");
+		firstReadings(site, site.roomId(), "2026-01");
+		readings(site, site.roomId(), "2026-02", 150, 13, null, null).andExpect(status().isOk());
+		readings(site, site.roomId(), "2026-03", 150, 13, null, null).andExpect(status().isOk());
+		long roomB = addSecondRoom(site);
+		readings(site, roomB, "2026-03", 150, 13, null, null).andExpect(status().isOk());
+		generate(site, "2026-02", false);
+
+		// P101 còn nợ tháng 2; P102 trả đủ tháng 2 (2.255.000) rồi mới lập tháng 3.
+		JsonNode february = read(getAs(site.owner(), INVOICES, site.propertyId(), "2026-02"));
+		long paidInvoice = 0;
+		for (JsonNode invoice : february.get("content")) {
+			if (invoice.get("roomId").asLong() == roomB) {
+				paidInvoice = invoice.get("id").asLong();
+			}
+		}
+		postAs(site.owner(), "/api/v1/invoices/{id}/payments", body("amount", 2_255_000, "method", "CASH"),
+				paidInvoice).andExpect(status().isCreated());
+		generate(site, "2026-03", false);
+
+		JsonNode all = read(getAs(site.owner(), "/api/v1/invoices?propertyId={propertyId}&size=50", site.propertyId()));
+		int checked = 0;
+		for (JsonNode item : all.get("content")) {
+			String room = item.get("roomCode").asString();
+			String period = item.get("period").asString();
+			boolean hasLater = "2026-02".equals(period);
+			boolean outstanding = item.get("outstanding").asLong() > 0;
+			boolean expected = hasLater && outstanding;
+			assertThat(item.get("carriedOver").asBoolean()).as(room + " " + period).isEqualTo(expected);
+			if (expected) {
+				assertThat(item.get("carriedToPeriod").asString()).isEqualTo("2026-03");
+			} else {
+				assertThat(item.get("carriedToPeriod").isNull()).as(room + " " + period).isTrue();
+			}
+			checked++;
+		}
+		// 2 hóa đơn P101 (T2, T3) + 2 hóa đơn P102 (T2, T3).
+		assertThat(checked).isEqualTo(4);
+	}
+
 }

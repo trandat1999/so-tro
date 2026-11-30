@@ -51,6 +51,23 @@ public interface InvoiceRepository extends OwnerScopedRepository<Invoice>, JpaSp
 	String findNextPeriod(@Param("ownerId") Long ownerId, @Param("contractId") Long contractId,
 			@Param("period") String period);
 
+	/**
+	 * Cặp (hợp đồng, kỳ) của MỌI hóa đơn thuộc các hợp đồng đã cho, bằng một truy vấn duy nhất, để tính hóa đơn nào
+	 * đã có hóa đơn kỳ sau cho cả một trang danh sách mà không phải hỏi từng dòng.
+	 */
+	@Query("select i.contractId as contractId, i.period as period from Invoice i "
+			+ "where i.ownerId = :ownerId and i.contractId in :contractIds")
+	List<ContractPeriod> findPeriodsByContractIds(@Param("ownerId") Long ownerId,
+			@Param("contractIds") Collection<Long> contractIds);
+
+	interface ContractPeriod {
+
+		Long getContractId();
+
+		String getPeriod();
+
+	}
+
 	/** Khóa dòng hóa đơn trong giao dịch để hai lần thu tiền đồng thời không vượt quá số nợ. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select i from Invoice i where i.id = :id and i.ownerId = :ownerId")

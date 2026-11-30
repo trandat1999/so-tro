@@ -218,11 +218,32 @@ public class InvoiceService implements ContractBillingPort {
 		Page<Invoice> page = invoices.findAll(spec, sorted);
 		Map<Long, Room> roomById = rooms.findOwnedByIds(ownerId,
 				page.getContent().stream().map(Invoice::getRoomId).distinct().toList());
+		Map<Long, List<String>> periodsByContract = periodsByContract(ownerId, page.getContent());
 		return new PageResponse<>(
 				page.getContent().stream()
-						.map(i -> InvoiceSummaryResponse.from(i, roomById.get(i.getRoomId()).getCode()))
+						.map(i -> InvoiceSummaryResponse.from(i, roomById.get(i.getRoomId()).getCode(),
+								nextPeriod(periodsByContract, i)))
 						.toList(),
 				page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+	}
+
+	/** Mọi kỳ có hóa đơn của các hợp đồng trong trang, lấy bằng MỘT truy vấn (tránh N+1). */
+	private Map<Long, List<String>> periodsByContract(Long ownerId, List<Invoice> pageContent) {
+		List<Long> contractIds = pageContent.stream().map(Invoice::getContractId).distinct().toList();
+		if (contractIds.isEmpty()) {
+			return Map.of();
+		}
+		return invoices.findPeriodsByContractIds(ownerId, contractIds).stream()
+				.collect(Collectors.groupingBy(InvoiceRepository.ContractPeriod::getContractId,
+						Collectors.mapping(InvoiceRepository.ContractPeriod::getPeriod, Collectors.toList())));
+	}
+
+	/** Kỳ sớm nhất sau kỳ của hóa đơn trong cùng hợp đồng, null nếu chưa có. */
+	private static String nextPeriod(Map<Long, List<String>> periodsByContract, Invoice invoice) {
+		return periodsByContract.getOrDefault(invoice.getContractId(), List.of()).stream()
+				.filter(period -> period.compareTo(invoice.getPeriod()) > 0)
+				.min(Comparator.naturalOrder())
+				.orElse(null);
 	}
 
 	/**

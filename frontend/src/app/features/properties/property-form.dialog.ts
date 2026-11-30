@@ -1,13 +1,18 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NZ_MODAL_DATA, NzModalRef } from 'ng-zorro-antd/modal';
+import { NzSelectModule } from 'ng-zorro-antd/select';
 import { finalize } from 'rxjs';
 import { applyServerErrors, validateForm } from '../../shared/form/form-errors';
 import { FormFieldComponent } from '../../shared/form/form-field.component';
 import { DialogActionsComponent } from '../../shared/ui/dialog-actions.component';
+import { BankApi } from './bank.api';
+import { Bank } from './bank.models';
+import { UNSUPPORTED_BANK_HINT, bankMatchesSearch, buildBankOptions } from './bank-options';
 import { PropertyApi } from './property.api';
 import { Property, PropertyRequest } from './property.models';
 
@@ -23,6 +28,7 @@ export interface PropertyFormData {
     ReactiveFormsModule,
     NzFormModule,
     NzInputModule,
+    NzSelectModule,
     FormFieldComponent,
     DialogActionsComponent,
   ],
@@ -40,13 +46,20 @@ export interface PropertyFormData {
       <app-form-field label="Địa chỉ" [control]="form.controls.address">
         <input nz-input nzSize="large" formControlName="address" autocomplete="street-address" />
       </app-form-field>
-      <app-form-field label="Ngân hàng" [control]="form.controls.bankName">
-        <input
-          nz-input
-          nzSize="large"
+      <app-form-field label="Ngân hàng" [control]="form.controls.bankName" [hint]="bankHint()">
+        <nz-select
           formControlName="bankName"
-          placeholder="Ví dụ: Vietcombank"
-        />
+          nzSize="large"
+          nzShowSearch
+          nzAllowClear
+          nzPlaceHolder="Chọn ngân hàng"
+          [nzLoading]="loadingBanks()"
+          [nzFilterOption]="filterBank"
+        >
+          @for (option of bankOptions().options; track option.value) {
+            <nz-option [nzValue]="option.value" [nzLabel]="option.label" />
+          }
+        </nz-select>
       </app-form-field>
       <app-form-field label="Số tài khoản" [control]="form.controls.bankAccount">
         <input nz-input nzSize="large" formControlName="bankAccount" inputmode="numeric" />
@@ -66,6 +79,11 @@ export class PropertyFormDialog {
 
   protected readonly saving = signal(false);
 
+  private readonly initialBankName = this.data.property?.bankName ?? null;
+  private readonly banks = signal<Bank[]>([]);
+  protected readonly loadingBanks = signal(true);
+  private readonly bankListFailed = signal(false);
+
   protected readonly form = inject(NonNullableFormBuilder).group({
     name: [this.data.property?.name ?? '', [Validators.required, Validators.maxLength(100)]],
     address: [this.data.property?.address ?? '', [Validators.maxLength(255)]],
@@ -74,13 +92,58 @@ export class PropertyFormDialog {
     bankAccountName: [this.data.property?.bankAccountName ?? '', [Validators.maxLength(100)]],
   });
 
+  private readonly selectedBank = toSignal(this.form.controls.bankName.valueChanges, {
+    initialValue: this.form.controls.bankName.value,
+  });
+
+  protected readonly bankOptions = computed(() =>
+    buildBankOptions(this.banks(), this.initialBankName),
+  );
+
+  /** Gợi ý dưới ô ngân hàng: ngân hàng cũ chưa hỗ trợ QR, hoặc không tải được danh sách. */
+  protected readonly bankHint = computed(() => {
+    // Không tải được danh sách thì chưa biết ngân hàng có được hỗ trợ không, nên không cảnh báo "chưa hỗ trợ".
+    if (this.bankListFailed()) {
+      return 'Không tải được danh sách ngân hàng. Bạn có thể thử lại sau.';
+    }
+    const legacy = this.bankOptions().legacy;
+    if (legacy !== null && this.selectedBank() === legacy && !this.loadingBanks()) {
+      return UNSUPPORTED_BANK_HINT;
+    }
+    return undefined;
+  });
+  protected readonly filterBank = (input: string, option: { nzLabel?: unknown }): boolean =>
+    bankMatchesSearch(input, String(option.nzLabel ?? ''));
+
+  constructor() {
+    inject(BankApi)
+      .list()
+      .pipe(takeUntilDestroyed())
+      .subscribe({
+        next: (banks) => {
+          this.banks.set(banks);
+          // Tên cũ khác hoa/thường với tên chuẩn thì chuẩn hóa, trừ khi người dùng đã chọn lại.
+          const control = this.form.controls.bankName;
+          const { current } = buildBankOptions(banks, this.initialBankName);
+          if (control.value === (this.initialBankName ?? '') && current !== control.value) {
+            control.setValue(current);
+          }
+          this.loadingBanks.set(false);
+        },
+        error: () => {
+          this.bankListFailed.set(true);
+          this.loadingBanks.set(false);
+        },
+      });
+  }
+
   protected save(): void {
     if (!validateForm(this.form) || this.saving()) return;
     const value = this.form.getRawValue();
     const request: PropertyRequest = {
       name: value.name.trim(),
       address: blankToNull(value.address),
-      bankName: blankToNull(value.bankName),
+      bankName: blankToNull(value.bankName ?? ''),
       bankAccount: blankToNull(value.bankAccount),
       bankAccountName: blankToNull(value.bankAccountName),
     };

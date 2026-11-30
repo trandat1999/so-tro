@@ -1,11 +1,25 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, finalize, map, shareReplay, tap, throwError } from 'rxjs';
+import {
+  Observable,
+  defer,
+  finalize,
+  firstValueFrom,
+  from,
+  map,
+  of,
+  shareReplay,
+  tap,
+  throwError,
+} from 'rxjs';
 import { API_BASE, SKIP_ERROR_TOAST } from '../api/api-config';
 import { APP_PATHS } from '../app-paths';
 import { AuthTokens, LoginRequest, Owner, RegisterRequest, TokenResponse } from './auth.models';
-import { TokenStorage } from './token-storage';
+import { TOKEN_STORAGE_KEY, TokenStorage } from './token-storage';
+
+/** Tên khóa Web Locks: chỉ một tab được refresh tại một thời điểm. */
+const REFRESH_LOCK_NAME = 'sotro-token-refresh';
 
 /** Trạng thái đăng nhập của chủ trọ: token, hồ sơ, đăng nhập/đăng ký/đăng xuất và làm mới token. */
 @Injectable({ providedIn: 'root' })
@@ -19,6 +33,16 @@ export class AuthService {
 
   readonly isAuthenticated = computed(() => this.tokens() !== null);
   readonly owner = signal<Owner | null>(null);
+
+  constructor() {
+    // Tab khác đăng nhập/làm mới/đăng xuất thì tab này cập nhật theo localStorage,
+    // để không dùng lại refresh token cũ (backend coi dùng lại token đã xoay vòng là bị đánh cắp).
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', (event) => {
+        if (event.key === TOKEN_STORAGE_KEY || event.key === null) this.syncFromStorage();
+      });
+    }
+  }
 
   accessToken(): string | null {
     return this.tokens()?.accessToken ?? null;
@@ -45,29 +69,36 @@ export class AuthService {
   }
 
   /**
-   * Làm mới access token. Backend xoay vòng refresh token (mỗi token dùng một lần), nên mọi yêu cầu
-   * đồng thời phải dùng chung MỘT lần refresh; gọi song song sẽ làm hỏng phiên đăng nhập.
+   * Làm mới access token. Backend xoay vòng refresh token (mỗi token dùng một lần) và thu hồi TOÀN BỘ
+   * phiên nếu thấy token cũ bị dùng lại (401 REFRESH_TOKEN_REUSED). Vì vậy:
+   * - mọi yêu cầu đồng thời dùng chung MỘT lần refresh (observable dùng chung);
+   * - nhiều tab: chạy trong Web Lock (nếu trình duyệt có) và đọc lại localStorage ngay trước khi gọi;
+   *   nếu tab khác đã làm mới rồi thì dùng token mới đó, không gọi refresh nữa.
    */
   refresh(): Observable<string> {
-    const current = this.tokens();
-    if (!current) return throwError(() => new Error('Chưa đăng nhập'));
+    if (!this.tokens()) return throwError(() => new Error('Chưa đăng nhập'));
     if (!this.refreshInFlight$) {
-      this.refreshInFlight$ = this.http
-        .post<TokenResponse>(`${API_BASE}/auth/refresh`, { refreshToken: current.refreshToken })
-        .pipe(
-          tap((response) => this.setTokens(response)),
-          map((response) => response.accessToken),
-          finalize(() => (this.refreshInFlight$ = null)),
-          shareReplay(1),
-        );
+      const attemptedWith = this.tokens()!.refreshToken;
+      this.refreshInFlight$ = defer(() => this.withRefreshLock(attemptedWith)).pipe(
+        finalize(() => (this.refreshInFlight$ = null)),
+        shareReplay(1),
+      );
     }
     return this.refreshInFlight$;
   }
 
   /**
+   * Kết thúc phiên khi server từ chối (401): chỉ làm một lần dù nhiều yêu cầu cùng lỗi,
+   * để không điều hướng/đăng xuất lặp. Đã đăng xuất rồi thì bỏ qua.
+   */
+  expireSession(returnUrl?: string): void {
+    if (!this.tokens()) return;
+    this.logout(returnUrl, false);
+  }
+
+  /**
    * Đăng xuất: xóa token và quay về màn hình đăng nhập.
-   * Đăng xuất chủ động (
-evoke mặc định true) còn báo backend thu hồi refresh token; việc này chạy ngầm,
+   * Đăng xuất chủ động (`revoke` mặc định true) còn báo backend thu hồi refresh token; việc này chạy ngầm,
    * lỗi mạng cũng không chặn đăng xuất. Khi phiên đã hết hạn thì gọi với revoke=false (token vô hiệu rồi).
    */
   logout(returnUrl?: string, revoke = true): void {
@@ -85,6 +116,43 @@ evoke mặc định true) còn báo backend thu hồi refresh token; việc này
     this.tokens.set(null);
     this.owner.set(null);
     void this.router.navigate([APP_PATHS.login], returnUrl ? { queryParams: { returnUrl } } : {});
+  }
+
+  /** Một lần refresh thật sự: dùng token mới của tab khác nếu có, ngược lại gọi API. */
+  private refreshOnce(attemptedWith: string): Observable<string> {
+    const stored = this.storage.read();
+    if (!stored) {
+      // Tab khác đã đăng xuất.
+      this.syncFromStorage();
+      return throwError(() => new Error('Chưa đăng nhập'));
+    }
+    if (stored.refreshToken !== attemptedWith) {
+      this.tokens.set(stored);
+      return of(stored.accessToken);
+    }
+    return this.http
+      .post<TokenResponse>(`${API_BASE}/auth/refresh`, { refreshToken: stored.refreshToken })
+      .pipe(
+        tap((response) => this.setTokens(response)),
+        map((response) => response.accessToken),
+      );
+  }
+
+  /** Chạy trong Web Lock (nếu có) để hai tab không refresh cùng lúc; đọc lại localStorage khi đã giữ khóa. */
+  private withRefreshLock(attemptedWith: string): Observable<string> {
+    const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+    if (!locks) return this.refreshOnce(attemptedWith);
+    return from(
+      locks.request(REFRESH_LOCK_NAME, () => firstValueFrom(this.refreshOnce(attemptedWith))),
+    );
+  }
+  private syncFromStorage(): void {
+    const stored = this.storage.read();
+    this.tokens.set(stored);
+    if (!stored) {
+      this.owner.set(null);
+      void this.router.navigate([APP_PATHS.login]);
+    }
   }
 
   private storeTokens() {

@@ -22,8 +22,12 @@ function isUnauthorized(error: unknown): boolean {
 }
 
 /**
- * Gắn Bearer token cho API. Khi gặp 401: refresh MỘT lần rồi gửi lại yêu cầu đúng một lần.
- * Nếu refresh hoặc lần gửi lại vẫn bị 401 thì kết thúc phiên đăng nhập, không thử tiếp.
+ * Gắn Bearer token cho API. Khi gặp 401:
+ * - nếu token đã được làm mới trong lúc yêu cầu này đang bay (access token hiện tại khác token đã gửi) thì chỉ
+ *   gửi lại bằng token mới, KHÔNG refresh thêm;
+ * - ngược lại refresh MỘT lần (mọi yêu cầu 401 đồng thời dùng chung lần refresh đó) rồi gửi lại đúng một lần.
+ * Nếu refresh bị server từ chối (kể cả REFRESH_TOKEN_REUSED) hoặc lần gửi lại vẫn 401 thì kết thúc phiên đúng
+ * một lần, không thử tiếp.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (!isApiUrl(req.url) || isPublicAuthUrl(req.url)) {
@@ -32,10 +36,20 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   const auth = inject(AuthService);
   const router = inject(Router);
-  const endSession = () => auth.logout(router.url, false);
+  const endSession = () => auth.expireSession(router.url);
 
   const token = auth.accessToken();
   const authorized = token ? withBearer(req, token) : req;
+
+  const retryWith = (newToken: string) => {
+    const retry = req.clone({ context: req.context.set(RETRIED_AFTER_REFRESH, true) });
+    return next(withBearer(retry, newToken)).pipe(
+      catchError((retryError: unknown) => {
+        if (isUnauthorized(retryError)) endSession();
+        return throwError(() => retryError);
+      }),
+    );
+  };
 
   return next(authorized).pipe(
     catchError((error: unknown) => {
@@ -46,6 +60,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       ) {
         if (isUnauthorized(error)) endSession();
         return throwError(() => error);
+      }
+
+      // Đã có lần refresh khác hoàn tất sau khi yêu cầu này được gửi: dùng token mới, không refresh nữa.
+      const current = auth.accessToken();
+      if (current && current !== token) {
+        return retryWith(current);
       }
 
       return auth.refresh().pipe(
@@ -60,15 +80,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           }
           return throwError(() => error);
         }),
-        switchMap((newToken) => {
-          const retry = req.clone({ context: req.context.set(RETRIED_AFTER_REFRESH, true) });
-          return next(withBearer(retry, newToken)).pipe(
-            catchError((retryError: unknown) => {
-              if (isUnauthorized(retryError)) endSession();
-              return throwError(() => retryError);
-            }),
-          );
-        }),
+        switchMap((newToken) => retryWith(newToken)),
       );
     }),
   );

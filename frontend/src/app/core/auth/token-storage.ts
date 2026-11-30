@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
 import { AuthTokens } from './auth.models';
 
-const STORAGE_KEY = 'sotro.tokens';
+/** Khóa localStorage; AuthService nghe sự kiện storage theo khóa này để đồng bộ giữa các tab. */
+export const TOKEN_STORAGE_KEY = 'sotro.tokens';
 
 /**
  * Lưu token trong localStorage để giữ đăng nhập khi tải lại trang/đóng tab.
@@ -11,7 +12,7 @@ const STORAGE_KEY = 'sotro.tokens';
 export class TokenStorage {
   read(): AuthTokens | null {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(TOKEN_STORAGE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as Partial<AuthTokens>;
       return parsed.accessToken && parsed.refreshToken
@@ -23,10 +24,10 @@ export class TokenStorage {
   }
 
   write(tokens: AuthTokens): void {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(tokens));
+    localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(tokens));
   }
 
   clear(): void {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
   }
 }

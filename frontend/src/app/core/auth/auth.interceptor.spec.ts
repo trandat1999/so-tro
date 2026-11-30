@@ -165,4 +165,134 @@ describe('authInterceptor', () => {
     expect(storage.read()).toBeNull();
     expect(navigate).toHaveBeenCalled();
   });
+
+  describe('single-flight refresh', () => {
+    const unauthorized = { status: 401, statusText: 'Unauthorized' };
+
+    it('sends exactly ONE refresh for many concurrent 401s and retries all with the new token', () => {
+      const results: unknown[] = [];
+      for (const url of ['/api/v1/a', '/api/v1/b', '/api/v1/c']) {
+        http.get(url).subscribe((value) => results.push(value));
+      }
+      for (const url of ['/api/v1/a', '/api/v1/b', '/api/v1/c']) {
+        backend.expectOne(url).flush({}, unauthorized);
+      }
+
+      const refreshes = backend.match('/api/v1/auth/refresh');
+      expect(refreshes).toHaveLength(1);
+      refreshes[0].flush(NEW_TOKENS);
+
+      for (const url of ['/api/v1/a', '/api/v1/b', '/api/v1/c']) {
+        const retry = backend.expectOne(url);
+        expect(retry.request.headers.get('Authorization')).toBe('Bearer access-2');
+        retry.flush({ url });
+      }
+      expect(results).toHaveLength(3);
+    });
+
+    it('does not refresh again for a late 401 of a request sent with the already replaced token', () => {
+      http.get('/api/v1/slow').subscribe({ error: () => undefined });
+      http.get('/api/v1/fast').subscribe();
+
+      backend.expectOne('/api/v1/fast').flush({}, unauthorized);
+      backend.expectOne('/api/v1/auth/refresh').flush(NEW_TOKENS);
+      backend.expectOne('/api/v1/fast').flush({});
+
+      // Yêu cầu chậm được gửi bằng access-1, trả 401 sau khi refresh đã xong.
+      backend.expectOne('/api/v1/slow').flush({}, unauthorized);
+      backend.expectNone('/api/v1/auth/refresh');
+      const retry = backend.expectOne('/api/v1/slow');
+      expect(retry.request.headers.get('Authorization')).toBe('Bearer access-2');
+      retry.flush({});
+    });
+
+    it('logs out exactly once when the refresh is rejected as REFRESH_TOKEN_REUSED', () => {
+      const statuses: number[] = [];
+      for (const url of ['/api/v1/a', '/api/v1/b', '/api/v1/c']) {
+        http.get(url).subscribe({ error: (e) => statuses.push(e.status) });
+      }
+      for (const url of ['/api/v1/a', '/api/v1/b', '/api/v1/c']) {
+        backend.expectOne(url).flush({}, unauthorized);
+      }
+      backend
+        .expectOne('/api/v1/auth/refresh')
+        .flush({ code: 'REFRESH_TOKEN_REUSED', message: 'x' }, unauthorized);
+
+      expect(statuses).toEqual([401, 401, 401]);
+      expect(storage.read()).toBeNull();
+      expect(navigate).toHaveBeenCalledTimes(1);
+      // Không thử lại, không gọi thu hồi, không refresh lần hai (backend.verify ở afterEach).
+      backend.expectNone('/api/v1/auth/logout');
+
+      // Một yêu cầu mới sau khi đã đăng xuất không refresh và không điều hướng thêm.
+      http.get('/api/v1/d').subscribe({ error: () => undefined });
+      backend.expectOne('/api/v1/d').flush({}, unauthorized);
+      expect(navigate).toHaveBeenCalledTimes(1);
+    });
+
+    it('reuses the token another tab already refreshed instead of calling refresh', () => {
+      http.get('/api/v1/properties').subscribe();
+      // Tab khác làm mới xong trong lúc yêu cầu này đang bay: localStorage đã có token mới.
+      storage.write({ accessToken: 'access-other', refreshToken: 'refresh-other' });
+
+      backend.expectOne('/api/v1/properties').flush({}, unauthorized);
+
+      backend.expectNone('/api/v1/auth/refresh');
+      const retry = backend.expectOne('/api/v1/properties');
+      expect(retry.request.headers.get('Authorization')).toBe('Bearer access-other');
+      retry.flush({});
+      expect(TestBed.inject(AuthService).accessToken()).toBe('access-other');
+    });
+
+    it('does not call refresh when localStorage already holds a newer refresh token (storage event)', () => {
+      const auth = TestBed.inject(AuthService);
+      storage.write({ accessToken: 'access-other', refreshToken: 'refresh-other' });
+      window.dispatchEvent(new StorageEvent('storage', { key: 'sotro.tokens' }));
+      expect(auth.accessToken()).toBe('access-other');
+
+      http.get('/api/v1/properties').subscribe();
+      const first = backend.expectOne('/api/v1/properties');
+      expect(first.request.headers.get('Authorization')).toBe('Bearer access-other');
+      first.flush({}, unauthorized);
+
+      // Token đã là token mới nhất: chỉ khi đó mới refresh, và dùng refresh token của tab khác.
+      const refresh = backend.expectOne('/api/v1/auth/refresh');
+      expect(refresh.request.body).toEqual({ refreshToken: 'refresh-other' });
+      refresh.flush(NEW_TOKENS);
+      backend.expectOne('/api/v1/properties').flush({});
+    });
+
+    it('goes to login once when another tab logs out', () => {
+      const auth = TestBed.inject(AuthService);
+      storage.clear();
+      window.dispatchEvent(new StorageEvent('storage', { key: 'sotro.tokens' }));
+
+      expect(auth.isAuthenticated()).toBe(false);
+      expect(navigate).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-reads localStorage inside the Web Lock before refreshing', async () => {
+      const request = vi.fn(async (_name: string, callback: () => Promise<unknown>) => {
+        // Trong lúc chờ khóa, tab khác đã làm mới xong.
+        storage.write({ accessToken: 'access-other', refreshToken: 'refresh-other' });
+        return callback();
+      });
+      Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true });
+      try {
+        let result: unknown;
+        http.get('/api/v1/properties').subscribe((value) => (result = value));
+        backend.expectOne('/api/v1/properties').flush({}, unauthorized);
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(request).toHaveBeenCalledTimes(1);
+        backend.expectNone('/api/v1/auth/refresh');
+        const retry = backend.expectOne('/api/v1/properties');
+        expect(retry.request.headers.get('Authorization')).toBe('Bearer access-other');
+        retry.flush({ ok: true });
+        expect(result).toEqual({ ok: true });
+      } finally {
+        delete (navigator as unknown as Record<string, unknown>)['locks'];
+      }
+    });
+  });
 });

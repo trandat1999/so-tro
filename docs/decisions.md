@@ -307,3 +307,24 @@ Ghi lại các quyết định nghiệp vụ và kỹ thuật, theo quy ước t
 - **`plannedEndDate` khi PUT hợp đồng:** PUT thay thế toàn bộ nên bỏ trống trường hoặc gửi `null` đều xóa ngày dự kiến (frontend xóa bằng cách không gửi). Đã có test cho cả hai trường hợp.
 - **`GET /api/v1/banks`:** trả mảng `[{name, fullName}]` sắp theo `name` (không phân biệt hoa thường), cần đăng nhập, mọi chủ trọ thấy giống nhau. Lấy từ **cùng bảng** `VietQrBanks` dùng để đổi tên sang BIN, nên mọi `name` đều tra ra BIN (có test); `name` là chuỗi chuẩn cần lưu vào `bank_name` (lấy `shortName` của VietQR), `fullName` lấy từ trường `name` của danh sách VietQR để hiển thị. Chỉ có các ngân hàng đã ánh xạ BIN.
 - **Lưu ý:** gõ tay tên đầy đủ của CBBank ("...Ngoại thương Công nghệ số (Vietcombank Neo Limited)") sẽ bị nhận là Vietcombank vì có cụm "Vietcombank"/"Ngoại thương". Chọn từ danh sách (`name` = "CBBank") thì không bị. Đây cũng là lý do frontend nên cho chọn từ danh sách thay vì gõ tay.
+## Giao diện giai đoạn 8-9 (frontend)
+- **Nút "Thu tiền" ở sơ đồ và công nợ:** mở hóa đơn còn nợ có kỳ lớn nhất của phòng (bằng kỳ thì lấy id lớn nhất). Hóa đơn đã chuyển nợ sang kỳ sau không nhận thu tiền (backend cũng chặn bằng 409 INVOICE_CARRIED_OVER); giao diện ẩn nút và ghi "Đã chuyển nợ sang tháng MM/YYYY", cả ở danh sách lẫn chi tiết.
+- **Tổng quan** dùng chung ô chọn cơ sở ở thanh trên cùng với các màn hình khác.
+- **Trang hóa đơn công khai** (/xem-hoa-don/:token): ẩn mã QR và thông tin ngân hàng khi hóa đơn đã chuyển nợ hoặc đã trả đủ. Chỉ hiển thị ảnh QR nếu địa chỉ là https. Không có dữ liệu khách thuê.
+- **Nút cài đặt vào màn hình chính (PWA):** thông báo bị ẩn 30 ngày sau khi bấm "Để sau".
+- **Hợp đồng:** ngày kết thúc dự kiến phải từ ngày bắt đầu trở đi; xóa ngày bằng cách bỏ trống.
+- **Đăng xuất:** gọi /auth/logout không kèm Bearer, và bỏ qua nếu phiên đã bị server từ chối.
+- **Làm mới token:** nhiều yêu cầu cùng gặp 401 chỉ gửi một yêu cầu /auth/refresh (single-flight). Giữa các tab dùng Web Locks, kèm sự kiện storage làm phương án dự phòng; nếu tab khác đã làm mới thì dùng lại token đó. Làm mới thất bại (kể cả REFRESH_TOKEN_REUSED) thì xóa phiên và về trang đăng nhập đúng một lần.
+- **Ngân hàng:** ô chọn có tìm kiếm không dấu từ GET /banks, lưu 
+ame vào ankName. Ngân hàng cũ không có trong danh sách hiện "Khác (hiện tại)" kèm gợi ý chưa hỗ trợ QR.
+
+## Triển khai (DevOps)
+- **Một container web (Nginx)** vừa phục vụ file tĩnh Angular vừa proxy /api/ sang backend: cùng origin nên không cần CORS và không cần profile prod. Chỉ web công bố cổng ra ngoài.
+- **Compose production** đặt 
+ame: sotro-prod để down -v không đụng volume của môi trường dev.
+- **Sao lưu:** pg_dump -Fc (định dạng custom, tự nén, đuôi .dump, không nén thêm), chạy 02:30 giờ Việt Nam, giữ 14 ngày; đẩy ra ngoài VPS bằng rclone (tùy chọn). Diễn tập khôi phục vào database sotro_restore.
+- **IP khách:** Nginx đặt X-Forwarded-For bằng $remote_addr (không nối chuỗi do khách gửi) để rate limit của backend không bị giả mạo.
+- **CSP:** dùng hash cho script inline của Angular; khi nâng Angular phải tính lại (docs/deploy.md mục 10).
+- **Chặn từ bên ngoài:** /actuator, /v3/api-docs, /swagger-ui trả 404 ở Nginx. Health check chạy bên trong container backend.
+- **Đã kiểm thử cục bộ (30/11/2026):** dựng docker-compose.prod.yml với 
+ginx.local.conf; Actuator UP, / và /manifest.webmanifest 200, /api/v1/auth/me 401, đăng ký và GET /banks qua Nginx chạy đúng, ackup.sh tạo được file .dump. Chưa thử HTTPS, Let's Encrypt, offsite vì cần VPS và tên miền thật.

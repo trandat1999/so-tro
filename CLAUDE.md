@@ -191,6 +191,6 @@ Mỗi giai đoạn làm trong một phiên riêng, hoàn tất đủ code + test
 - [x] Giai đoạn 5: Meter reading
 - [x] Giai đoạn 6: Sinh hóa đơn
 - [x] Giai đoạn 7: Payment, công nợ
-- [ ] Giai đoạn 8: Hóa đơn công khai + VietQR
-- [ ] Giai đoạn 9: Dashboard, PWA, tinh chỉnh mobile
-- [ ] Giai đoạn 10: Deploy, backup
+- [x] Giai đoạn 8: Hóa đơn công khai + VietQR
+- [x] Giai đoạn 9: Dashboard, PWA, tinh chỉnh mobile
+- [ ] Giai đoạn 10: Deploy, backup (đã chuẩn bị xong Docker, Nginx, backup, hướng dẫn trong docs/deploy.md; còn chờ VPS, tên miền và bí mật thật để chạy)

@@ -38,7 +38,7 @@ export interface InvoiceSummary {
   status: InvoiceStatus;
   /** yyyy-MM-dd */
   dueDate: string | null;
-  /** Có thể chưa có trong phản hồi danh sách; chi tiết hóa đơn luôn có. */
+  /** Nợ chưa thu đã chuyển sang hóa đơn kỳ sau (false với hóa đơn đã thu đủ). Bản API cũ có thể thiếu trường này. */
   carriedOver?: boolean;
   carriedToPeriod?: string | null;
 }

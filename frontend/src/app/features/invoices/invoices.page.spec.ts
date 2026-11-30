@@ -206,6 +206,31 @@ describe('InvoicesPage', () => {
     expect(el.querySelectorAll('.invoice .owe')).toHaveLength(0);
   });
 
+  it('shows the carried tag only on invoices the API marks carriedOver (new API shape)', async () => {
+    const select = fixture.componentInstance as unknown as { changeStatus(s: string): void };
+    select.changeStatus('OPEN');
+    await fixture.whenStable();
+    listRequest().flush({
+      ...LIST,
+      content: [
+        { ...LIST.content[0], carriedOver: true, carriedToPeriod: '2026-12' },
+        { ...LIST.content[0], id: 9, roomCode: '103', carriedOver: false, carriedToPeriod: null },
+        { ...LIST.content[1], carriedOver: false, carriedToPeriod: null },
+      ],
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const cards = [...el.querySelectorAll('.invoice')].map((c) =>
+      c.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(cards[0]).toContain('Đã chuyển nợ sang tháng 12/2026');
+    expect(cards[0]).toContain('Còn nợĐã chuyển');
+    expect(cards[1]).not.toContain('Đã chuyển nợ');
+    expect(cards[1]).toContain('Còn nợ1.500.000đ');
+    expect(cards[2]).not.toContain('Đã chuyển nợ');
+  });
+
   it('asks for open invoices only with the Chưa thu đủ filter', async () => {
     const select = fixture.componentInstance as unknown as { changeStatus(s: string): void };
     select.changeStatus('OPEN');

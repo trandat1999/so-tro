@@ -52,6 +52,18 @@ describe('pickLatestOpenInvoice', () => {
     expect(latest?.id).toBe(2);
   });
 
+  it('skips invoices whose debt was already carried to a later invoice', () => {
+    const carried = {
+      ...invoice(5, 7, '2026-11', 300),
+      carriedOver: true,
+      carriedToPeriod: '2026-12',
+    };
+    expect(pickLatestOpenInvoice([carried, invoice(1, 7, '2026-10', 200)])?.id).toBe(1);
+    expect(pickLatestOpenInvoice([carried])).toBeNull();
+    // Bản API cũ không có carriedOver, hoặc carriedOver=false: vẫn chọn bình thường.
+    expect(pickLatestOpenInvoice([{ ...carried, carriedOver: false }])?.id).toBe(5);
+  });
+
   it('breaks a period tie with the larger id', () => {
     const latest = pickLatestOpenInvoice([
       invoice(12, 7, '2026-11', 300),

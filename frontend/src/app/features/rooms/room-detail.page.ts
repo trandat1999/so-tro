@@ -27,6 +27,7 @@ import { InvoiceApi } from '../invoices/invoice.api';
 import { RoomDebt } from '../invoices/invoice.models';
 import { RoomApi } from './room.api';
 import { ROOM_STATUS_LABELS, Room } from './room.models';
+import { RoomServicePricesComponent } from './room-service-prices.component';
 import { RoomFormData, RoomFormDialog, RoomFormResult } from './room-form.dialog';
 
 /** Chi tiết phòng: thông tin phòng, hợp đồng đang hiệu lực và lịch sử hợp đồng. */
@@ -41,6 +42,7 @@ import { RoomFormData, RoomFormDialog, RoomFormResult } from './room-form.dialog
     NzTagModule,
     DisplayDatePipe,
     VndPipe,
+    RoomServicePricesComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './room-detail.page.html',

@@ -12,7 +12,8 @@
     <p class="panel-empty">Hãy thêm cơ sở trước, sau đó bạn sẽ đặt đơn giá điện, nước ở đây.</p>
   } @else {
     <p class="panel-empty">
-      Áp dụng cho: <strong>{{ store.current()?.name }}</strong>
+      Áp dụng cho: <strong>{{ store.current()?.name }}</strong>. Phòng nào tính khác thì vào
+      phòng đó, mục "Giá dịch vụ của phòng".
     </p>
 
     @if (loading() && services().length === 0) {

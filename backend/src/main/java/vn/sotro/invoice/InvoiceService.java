@@ -41,6 +41,8 @@ import vn.sotro.meter.MeterReadingRepository;
 import vn.sotro.property.PropertyService;
 import vn.sotro.room.Room;
 import vn.sotro.room.RoomService;
+import vn.sotro.invoice.InvoiceCalculator.BillableService;
+import vn.sotro.service.RoomServicePriceService;
 import vn.sotro.service.ServiceItem;
 import vn.sotro.service.ServiceItemService;
 import vn.sotro.service.ServiceType;
@@ -68,18 +70,20 @@ public class InvoiceService implements ContractBillingPort {
 	private final PropertyService properties;
 	private final RoomService rooms;
 	private final ServiceItemService services;
+	private final RoomServicePriceService roomPrices;
 	private final MeterReadingRepository readings;
 	private final Clock clock;
 
 	public InvoiceService(InvoiceRepository invoices, ContractRepository contracts, ContractTenantRepository links,
 			PropertyService properties, RoomService rooms, ServiceItemService services,
-			MeterReadingRepository readings, Clock clock) {
+			RoomServicePriceService roomPrices, MeterReadingRepository readings, Clock clock) {
 		this.invoices = invoices;
 		this.contracts = contracts;
 		this.links = links;
 		this.properties = properties;
 		this.rooms = rooms;
 		this.services = services;
+		this.roomPrices = roomPrices;
 		this.readings = readings;
 		this.clock = clock;
 	}
@@ -92,6 +96,7 @@ public class InvoiceService implements ContractBillingPort {
 		Map<Long, Room> roomById = roomList.stream().collect(Collectors.toMap(Room::getId, r -> r));
 		List<Long> roomIds = roomList.stream().map(Room::getId).toList();
 		List<ServiceItem> serviceList = services.findAllByProperty(ownerId, propertyId);
+		Map<Long, Map<Long, BigDecimal>> priceByRoom = roomPrices.byRoom(ownerId, roomIds);
 		List<Contract> overlapping = roomIds.isEmpty() ? List.of()
 				: contracts.findByOwnerIdAndRoomIdIn(ownerId, roomIds).stream()
 						.filter(c -> overlaps(c, month)).toList();
@@ -123,6 +128,7 @@ public class InvoiceService implements ContractBillingPort {
 		for (Contract contract : active) {
 			Room room = roomById.get(contract.getRoomId());
 			Draft draft = calculate(contract, month, contract.getEndDate(), serviceList,
+					priceByRoom.getOrDefault(room.getId(), Map.of()),
 					consumptionByRoom.getOrDefault(room.getId(), Map.of()),
 					tenantCounts.getOrDefault(contract.getId(), 0L),
 					previousDebt(invoicesByContract.getOrDefault(contract.getId(), List.of()), month));
@@ -303,7 +309,8 @@ public class InvoiceService implements ContractBillingPort {
 		List<Invoice> all = invoices.findByOwnerIdAndContractIdIn(ownerId, List.of(contractId));
 		Optional<Invoice> existing = all.stream().filter(i -> i.getPeriod().equals(month.toString())).findFirst();
 
-		Draft draft = calculate(contract, month, endDate, serviceList, consumption,
+		Draft draft = calculate(contract, month, endDate, serviceList, roomPrices.forRoom(ownerId, room.getId()),
+				consumption,
 				links.findByIdContractId(contractId).size(), previousDebt(all, month));
 		if (!draft.missingMeters().isEmpty() && !allowMissingMeters) {
 			throw new BusinessException(HttpStatus.CONFLICT, "MISSING_METER_READINGS",
@@ -338,9 +345,14 @@ public class InvoiceService implements ContractBillingPort {
 	}
 
 	private Draft calculate(Contract contract, YearMonth month, LocalDate endDate, List<ServiceItem> serviceList,
-			Map<ServiceType, BigDecimal> consumption, long tenantCount, BigDecimal previousDebt) {
+			Map<Long, BigDecimal> unitPriceByServiceId, Map<ServiceType, BigDecimal> consumption, long tenantCount,
+			BigDecimal previousDebt) {
+		List<BillableService> priced = serviceList.stream()
+				.map(service -> new BillableService(service.getType(), service.getName(), service.getUnit(),
+						unitPriceByServiceId.getOrDefault(service.getId(), service.getUnitPrice())))
+				.toList();
 		return InvoiceCalculator.calculate(new Input(month, contract.getRentPrice(), contract.getStartDate(),
-				endDate, (int) tenantCount, previousDebt, serviceList, consumption));
+				endDate, (int) tenantCount, previousDebt, priced, consumption));
 	}
 
 	/**

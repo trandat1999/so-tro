@@ -16,7 +16,7 @@
 - [ ] **Quyết toán đầy đủ:** chi phí khác (tiền sửa, đồ mất) hiện chỉ trừ vào tiền hoàn, chưa thành dòng hóa đơn. Xem `docs/decisions.md` mục giai đoạn 4.
 - [x] **Chặn hủy hợp đồng đã có hóa đơn** (đã làm ở giai đoạn 6).
 - [x] **Hiển thị hóa đơn cũ đã chuyển nợ:** giao diện và trang công khai phải ghi "đã chuyển sang kỳ sau" thay vì "còn nợ" (giai đoạn 7-8).
-- [ ] **`room_service_override`:** đơn giá dịch vụ riêng cho từng phòng (chuyển sang giai đoạn 6, khi tính tiền).
+- [x] **`room_service_override`:** đơn giá dịch vụ riêng cho từng phòng. Xem `docs/decisions.md` mục "Đơn giá dịch vụ theo phòng".
 - [ ] **Sửa chỉ số kỳ cũ kéo theo các kỳ sau** (hiện bị chặn khi đã có kỳ sau, xem `docs/decisions.md` giai đoạn 5).
 - [ ] **Khóa chỉ số sau khi đã lập hóa đơn** (quyết định ở giai đoạn 6).
 

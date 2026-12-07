@@ -8,6 +8,7 @@ import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import vn.sotro.invoice.InvoiceCalculator.BillableService;
 import vn.sotro.invoice.InvoiceCalculator.Draft;
 import vn.sotro.invoice.InvoiceCalculator.DraftLine;
 import vn.sotro.invoice.InvoiceCalculator.Input;
@@ -31,7 +32,11 @@ class InvoiceCalculatorTest {
 
 	private static Input input(YearMonth month, String rent, LocalDate start, LocalDate end, int tenants,
 			String debt, List<ServiceItem> services, Map<ServiceType, BigDecimal> consumption) {
-		return new Input(month, n(rent), start, end, tenants, n(debt), services, consumption);
+		List<BillableService> priced = services.stream()
+				.map(service -> new BillableService(service.getType(), service.getName(), service.getUnit(),
+						service.getUnitPrice()))
+				.toList();
+		return new Input(month, n(rent), start, end, tenants, n(debt), priced, consumption);
 	}
 
 	private static DraftLine line(Draft draft, LineType type) {

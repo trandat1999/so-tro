@@ -92,6 +92,19 @@ describe('RoomDetailPage', () => {
     await fixture.whenStable();
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
+    backend.expectOne('/api/v1/properties/7/rooms/5/service-prices').flush([
+      {
+        serviceId: 1,
+        name: 'Tiền điện',
+        type: 'ELECTRIC',
+        unit: 'kWh',
+        defaultPrice: 3500,
+        unitPrice: 3500,
+        overridden: false,
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
 

@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import vn.sotro.contract.RentProration;
-import vn.sotro.service.ServiceItem;
 import vn.sotro.service.ServiceType;
 
 /**
@@ -17,7 +16,7 @@ import vn.sotro.service.ServiceType;
  *
  * <ul>
  *   <li>Tiền phòng: theo ngày ở thực tế trong tháng (xem {@link RentProration}).</li>
- *   <li>Điện, nước: tiêu thụ × đơn giá, làm tròn đến đồng (nửa lên). Thiếu chỉ số thì không có dòng và được ghi vào missing.</li>
+ *   <li>Điện, nước: tiêu thụ × đơn giá đang dùng của phòng, làm tròn đến đồng (nửa lên). Thiếu chỉ số thì không có dòng và được ghi vào missing.</li>
  *   <li>Dịch vụ cố định: một lần mỗi phòng. Theo đầu người: đơn giá × số người trong hợp đồng.</li>
  *   <li>Công nợ kỳ trước: một dòng riêng nếu còn thiếu.</li>
  * </ul>
@@ -27,6 +26,10 @@ public final class InvoiceCalculator {
 	private static final DateTimeFormatter MONTH_LABEL = DateTimeFormatter.ofPattern("MM/yyyy");
 
 	private InvoiceCalculator() {
+	}
+
+	/** Dịch vụ đã gắn đơn giá dùng để tính hóa đơn (giá nhà hoặc giá riêng của phòng). */
+	public record BillableService(ServiceType type, String name, String unit, BigDecimal unitPrice) {
 	}
 
 	/**
@@ -40,7 +43,7 @@ public final class InvoiceCalculator {
 			LocalDate contractEnd,
 			int tenantCount,
 			BigDecimal previousDebt,
-			List<ServiceItem> services,
+			List<BillableService> services,
 			Map<ServiceType, BigDecimal> consumptionByType
 	) {
 	}
@@ -67,21 +70,21 @@ public final class InvoiceCalculator {
 			lines.add(new DraftLine(LineType.RENT, description, null, BigDecimal.ONE, rent, rent));
 		}
 
-		for (ServiceItem service : in.services()) {
-			switch (service.getType()) {
+		for (BillableService service : in.services()) {
+			switch (service.type()) {
 				case ELECTRIC, WATER -> {
-					BigDecimal consumption = in.consumptionByType().get(service.getType());
+					BigDecimal consumption = in.consumptionByType().get(service.type());
 					if (consumption == null) {
-						missing.add(service.getName());
+						missing.add(service.name());
 					} else {
-						lines.add(line(LineType.valueOf(service.getType().name()), service.getName(),
-								service.getUnit(), consumption, service.getUnitPrice()));
+						lines.add(line(LineType.valueOf(service.type().name()), service.name(),
+								service.unit(), consumption, service.unitPrice()));
 					}
 				}
-				case FIXED -> lines.add(line(LineType.FIXED, service.getName(), service.getUnit(),
-						BigDecimal.ONE, service.getUnitPrice()));
-				case PER_PERSON -> lines.add(line(LineType.PER_PERSON, service.getName(), service.getUnit(),
-						BigDecimal.valueOf(in.tenantCount()), service.getUnitPrice()));
+				case FIXED -> lines.add(line(LineType.FIXED, service.name(), service.unit(),
+						BigDecimal.ONE, service.unitPrice()));
+				case PER_PERSON -> lines.add(line(LineType.PER_PERSON, service.name(), service.unit(),
+						BigDecimal.valueOf(in.tenantCount()), service.unitPrice()));
 			}
 		}
 

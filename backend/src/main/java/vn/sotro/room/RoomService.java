@@ -36,6 +36,11 @@ public class RoomService {
 				.orElseThrow(() -> BusinessException.notFound("ROOM_NOT_FOUND", "Không tìm thấy phòng"));
 	}
 
+	/** Phòng thuộc đúng cơ sở của chủ trọ, hoặc 404. */
+	public Room requireInProperty(Long ownerId, Long propertyId, Long roomId) {
+		return requireRoom(ownerId, propertyId, roomId);
+	}
+
 	/** Toàn bộ phòng của cơ sở, không phân trang (chủ trọ nhỏ có 5-50 phòng). Dùng cho bảng nhập chỉ số. */
 	public List<Room> listAll(Long ownerId, Long propertyId) {
 		properties.requireOwned(ownerId, propertyId);

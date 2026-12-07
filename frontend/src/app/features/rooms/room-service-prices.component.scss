@@ -1,0 +1,24 @@
+.retry {
+  margin-top: 12px;
+}
+
+.price {
+  padding: 12px 0;
+  border-top: 1px solid #f0f0f0;
+}
+
+.price-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.hint {
+  margin: 8px 0;
+  color: #595959;
+  font-size: 15px;
+}

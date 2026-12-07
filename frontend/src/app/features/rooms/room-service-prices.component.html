@@ -1,0 +1,56 @@
+<section class="panel">
+  <h2 class="panel-title">Giá dịch vụ của phòng</h2>
+  <p class="panel-empty">
+    Mặc định lấy giá của nhà. Chỉ sửa phòng nào tính khác. Hóa đơn tháng sau dùng giá này, hóa đơn đã lập giữ nguyên.
+  </p>
+
+  @if (loading() && rows().length === 0) {
+    <div class="center"><nz-spin nzSize="large" /></div>
+  } @else if (loadFailed()) {
+    <nz-alert nzType="error" nzShowIcon nzMessage="Không tải được giá dịch vụ của phòng" />
+    <button nz-button nzType="primary" nzSize="large" class="retry" type="button" (click)="reload()">
+      Thử lại
+    </button>
+  } @else if (rows().length === 0) {
+    <p class="panel-empty">Nhà này chưa có dịch vụ. Hãy thêm điện, nước ở mục Cài đặt.</p>
+  } @else {
+    @for (row of rows(); track row.serviceId) {
+      <article class="price">
+        <div class="price-name">
+          {{ row.name }}
+          @if (isCustom(row)) {
+            <nz-tag>Giá riêng</nz-tag>
+          }
+        </div>
+        <nz-input-number
+          nzSize="large"
+          [ngModel]="row.unitPrice"
+          (ngModelChange)="setPrice(row.serviceId, $event)"
+          nzAddonAfter="đ"
+          [nzMin]="0"
+          [nzPrecision]="0"
+          [nzControls]="false"
+          [nzFormatter]="formatter"
+          [nzParser]="parser"
+        />
+        <p class="hint">Giá nhà: {{ row.defaultPrice | vnd }} / {{ row.unit }}</p>
+        @if (isCustom(row)) {
+          <button nz-button nzSize="large" type="button" (click)="useHousePrice(row.serviceId)">
+            Dùng giá nhà
+          </button>
+        }
+      </article>
+    }
+    <button
+      nz-button
+      nzType="primary"
+      nzSize="large"
+      type="button"
+      [nzLoading]="saving()"
+      [disabled]="!canSave"
+      (click)="save()"
+    >
+      Lưu giá phòng
+    </button>
+  }
+</section>

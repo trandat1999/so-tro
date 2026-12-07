@@ -208,7 +208,7 @@ Ghi lại các quyết định nghiệp vụ và kỹ thuật, theo quy ước t
 - Không xóa được (409 `CONTRACT_HAS_INVOICES`). Hủy hợp đồng chỉ dùng khi nhập nhầm, và không được khi đã có hóa đơn.
 
 ### Chưa làm (ghi vào `docs/backlog.md`)
-- Đơn giá riêng theo phòng (`room_service_override`).
+- Đơn giá riêng theo phòng (`room_service_override`). Đã làm sau, xem mục "Đơn giá dịch vụ theo phòng".
 - Khóa chỉ số sau khi đã lập hóa đơn.
 - Giao diện cho hóa đơn cũ đã chuyển nợ (hiển thị "đã chuyển sang kỳ sau" thay vì "còn nợ"). Làm ở giai đoạn 7 (frontend) và 8 (trang công khai).
 
@@ -315,16 +315,21 @@ Ghi lại các quyết định nghiệp vụ và kỹ thuật, theo quy ước t
 - **Hợp đồng:** ngày kết thúc dự kiến phải từ ngày bắt đầu trở đi; xóa ngày bằng cách bỏ trống.
 - **Đăng xuất:** gọi /auth/logout không kèm Bearer, và bỏ qua nếu phiên đã bị server từ chối.
 - **Làm mới token:** nhiều yêu cầu cùng gặp 401 chỉ gửi một yêu cầu /auth/refresh (single-flight). Giữa các tab dùng Web Locks, kèm sự kiện storage làm phương án dự phòng; nếu tab khác đã làm mới thì dùng lại token đó. Làm mới thất bại (kể cả REFRESH_TOKEN_REUSED) thì xóa phiên và về trang đăng nhập đúng một lần.
-- **Ngân hàng:** ô chọn có tìm kiếm không dấu từ GET /banks, lưu 
-ame vào ankName. Ngân hàng cũ không có trong danh sách hiện "Khác (hiện tại)" kèm gợi ý chưa hỗ trợ QR.
+- **Ngân hàng:** ô chọn có tìm kiếm không dấu từ GET /banks, lưu `name` vào `bankName`. Ngân hàng cũ không có trong danh sách hiện "Khác (hiện tại)" kèm gợi ý chưa hỗ trợ QR.
 
 ## Triển khai (DevOps)
 - **Một container web (Nginx)** vừa phục vụ file tĩnh Angular vừa proxy /api/ sang backend: cùng origin nên không cần CORS và không cần profile prod. Chỉ web công bố cổng ra ngoài.
-- **Compose production** đặt 
-ame: sotro-prod để down -v không đụng volume của môi trường dev.
+- **Compose production** đặt `name: sotro-prod` để down -v không đụng volume của môi trường dev.
 - **Sao lưu:** pg_dump -Fc (định dạng custom, tự nén, đuôi .dump, không nén thêm), chạy 02:30 giờ Việt Nam, giữ 14 ngày; đẩy ra ngoài VPS bằng rclone (tùy chọn). Diễn tập khôi phục vào database sotro_restore.
 - **IP khách:** Nginx đặt X-Forwarded-For bằng $remote_addr (không nối chuỗi do khách gửi) để rate limit của backend không bị giả mạo.
 - **CSP:** dùng hash cho script inline của Angular; khi nâng Angular phải tính lại (docs/deploy.md mục 10).
 - **Chặn từ bên ngoài:** /actuator, /v3/api-docs, /swagger-ui trả 404 ở Nginx. Health check chạy bên trong container backend.
-- **Đã kiểm thử cục bộ (30/11/2026):** dựng docker-compose.prod.yml với 
-ginx.local.conf; Actuator UP, / và /manifest.webmanifest 200, /api/v1/auth/me 401, đăng ký và GET /banks qua Nginx chạy đúng, ackup.sh tạo được file .dump. Chưa thử HTTPS, Let's Encrypt, offsite vì cần VPS và tên miền thật.
+- **Đã kiểm thử cục bộ (30/11/2026):** dựng docker-compose.prod.yml với `nginx.local.conf`; Actuator UP, / và /manifest.webmanifest 200, /api/v1/auth/me 401, đăng ký và GET /banks qua Nginx chạy đúng, `backup.sh` tạo được file .dump. Chưa thử HTTPS, Let's Encrypt, offsite vì cần VPS và tên miền thật.
+
+## Đơn giá dịch vụ theo phòng
+- Mỗi nhà vẫn có một bảng giá chung (điện, nước, rác, wifi). Phòng không khai giá riêng thì dùng giá đó.
+- Giá riêng nằm ở bảng `room_service_override`, mỗi phòng mỗi dịch vụ một dòng. Chỉ lưu khi khác giá nhà. Gửi lại đúng giá nhà, hoặc không gửi dịch vụ đó, thì xóa dòng và phòng về giá nhà.
+- `PUT /api/v1/properties/{propertyId}/rooms/{roomId}/service-prices` thay toàn bộ giá riêng của phòng. Danh sách rỗng nghĩa là mọi dịch vụ về giá nhà. Dịch vụ của nhà khác bị từ chối (400 `INVALID_ROOM_SERVICE_PRICE`). Phòng của chủ khác trả 404.
+- Hóa đơn (lập cả nhà và hóa đơn cuối khi trả phòng) lấy giá riêng nếu có, không thì lấy giá nhà. Đơn giá được chép vào dòng hóa đơn, nên hóa đơn đã lập không đổi khi sửa giá sau này.
+- Sửa giá của nhà không đụng các phòng đã đặt giá riêng.
+- Xóa phòng hoặc xóa dịch vụ thì giá riêng đi theo (khóa ngoại ON DELETE CASCADE).

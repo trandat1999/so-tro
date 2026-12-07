@@ -70,6 +70,44 @@ $control-radius: 6px;
   border-end-end-radius: $control-radius;
 }
 
+// Ô được chiếu vào app-form-field nên không nhận class ant-input-status-error của ng-zorro.
+// Chữ lỗi vẫn hiện; viền đỏ phải gắn theo ant-form-item-has-error.
+.ant-form-item-has-error {
+  .ant-input,
+  .ant-input:hover,
+  .ant-input-affix-wrapper,
+  .ant-input-affix-wrapper:hover,
+  .ant-input-number,
+  .ant-input-number:hover,
+  .ant-input-number-group-addon,
+  .ant-input-group-addon,
+  .ant-picker,
+  .ant-picker:hover,
+  .ant-select:not(.ant-select-disabled):hover .ant-select-selector,
+  .ant-select .ant-select-selector {
+    background: #fff;
+    border-color: #ff4d4f;
+  }
+
+  .ant-input:focus,
+  .ant-input-focused,
+  .ant-input-affix-wrapper-focused,
+  .ant-input-affix-wrapper:focus,
+  .ant-input-number-focused,
+  .ant-picker-focused,
+  .ant-select:not(.ant-select-disabled).ant-select-focused .ant-select-selector {
+    border-color: #ff7875;
+    box-shadow: 0 0 0 2px rgba(255, 77, 79, 0.2);
+  }
+
+  // Ô nằm trong khung (mật khẩu, ô số) không vẽ thêm một viền nữa.
+  .ant-input-affix-wrapper .ant-input,
+  .ant-input-number-input {
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+
 /* Khối nội dung dạng thẻ trắng dùng chung cho các màn hình (Cài đặt, danh sách...). */
 .panel {
   margin-bottom: 16px;

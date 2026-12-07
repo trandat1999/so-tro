@@ -36,6 +36,40 @@ nz-select {
   font-size: 16px;
 }
 
+// ng-zorro mặc định bo 2px. 6px cho nút và ô nhập đỡ góc cạnh, chưa thành viên thuốc.
+$control-radius: 6px;
+
+.ant-btn:not(.ant-btn-circle):not(.ant-btn-round),
+.ant-input,
+.ant-input-affix-wrapper,
+.ant-input-group-addon,
+.ant-input-number,
+.ant-input-number-affix-wrapper,
+.ant-input-number-group-addon,
+.ant-picker,
+.ant-select:not(.ant-select-customize-input) .ant-select-selector,
+.ant-select-dropdown,
+.ant-dropdown-menu,
+.ant-modal-content,
+.ant-message-notice-content,
+.ant-alert,
+.ant-tag,
+.ant-pagination-item,
+.ant-pagination-prev .ant-pagination-item-link,
+.ant-pagination-next .ant-pagination-item-link {
+  border-radius: $control-radius;
+}
+
+.ant-radio-button-wrapper:first-child {
+  border-start-start-radius: $control-radius;
+  border-end-start-radius: $control-radius;
+}
+
+.ant-radio-button-wrapper:last-child {
+  border-start-end-radius: $control-radius;
+  border-end-end-radius: $control-radius;
+}
+
 /* Khối nội dung dạng thẻ trắng dùng chung cho các màn hình (Cài đặt, danh sách...). */
 .panel {
   margin-bottom: 16px;

@@ -8,6 +8,8 @@
 - [x] **Đăng xuất phía server:** endpoint thu hồi refresh token (hiện frontend chỉ xóa token cục bộ).
 - [x] **Dọn refresh token hết hạn hoặc đã thu hồi** bằng job định kỳ.
 - [x] **Mã hóa cột CCCD** ở mức ứng dụng (đã làm ở giai đoạn 4).
+- [ ] **Điền số liên hệ người vận hành** vào `frontend/src/app/features/legal/legal-meta.ts` trước khi mở đăng ký công khai. Trang chính sách đang báo là chưa có số.
+- [ ] **Máy chủ đặt tại Việt Nam**, hoặc làm hồ sơ đánh giá tác động chuyển dữ liệu xuyên biên giới trong 60 ngày (Điều 20 Luật 91/2025/QH15). Xem `docs/decisions.md`.
 - [ ] **Công cụ xoay khóa `CRYPTO_KEY`:** đọc bằng khóa cũ, ghi lại bằng khóa mới, chạy trong một giao dịch.
 - [ ] **Lịch sử thay đổi hợp đồng:** giá thuê, cọc và danh sách khách đổi qua thời gian (hiện chỉ có giá trị hiện tại).
 
@@ -31,8 +33,7 @@
 - [x] Spring Boot Actuator cho health check khi deploy (giai đoạn 10).
 
 ## Sau MVP (đã nêu trong CLAUDE.md mục 5)
-- Quên mật khẩu, đổi mật khẩu.
-- Nhắc nợ tự động, Zalo ZNS, khách thuê tự đăng nhập, báo cáo thu chi, quản lý sửa chữa, phân quyền nhiều nhân viên, bậc thang giá điện, gói đăng ký.
+- Nhắc nợ tự động, Zalo ZNS (kèm gửi mã quên mật khẩu qua SMS), khách thuê tự đăng nhập, báo cáo thu chi, quản lý sửa chữa, phân quyền nhiều nhân viên, bậc thang giá điện, gói đăng ký.
 
 ## Giao diện và API (phát sinh từ giai đoạn 5-7)
 - [ ] **API lọc hóa đơn chưa thu đủ:** hiện danh sách hóa đơn chỉ lọc được một trạng thái, nên frontend gọi UNPAID và PARTIAL rồi gộp (mỗi lần tối đa 200 hóa đơn). Nên thêm bộ lọc "chưa thu đủ" phân trang đúng.
@@ -58,3 +59,4 @@
 - [ ] **Xuất khai báo tạm trú dạng .xlsx:** CSV mở thẳng bằng Excel làm mất số 0 đầu của SĐT và CCCD. Hiện phải nhập bằng "From Text/CSV" và đặt cột là Text. Nên thêm xuất Excel thật.
 - [x] **Ô chọn ngân hàng ở Cài đặt:** chọn từ danh sách (lưu BIN) thay vì gõ tên tay. Hiện tên gõ tay không khớp bảng BIN thì không có mã QR.
 - [x] **Làm mới token đồng thời:** nếu hai tab cùng làm mới bằng một refresh token, tab đến sau bị coi là dùng lại và cả tài khoản bị đăng xuất. Frontend phải gom các yêu cầu làm mới thành một yêu cầu duy nhất.
+- [x] **Đổi mật khẩu và quên mật khẩu:** đổi trong Cài đặt (cần mật khẩu hiện tại). Quên mật khẩu dùng mã 6 số. Chưa có SMS: máy chạy thử trả mã trên màn hình, server công khai tắt và báo liên hệ người quản lý. Gửi mã qua tin nhắn để sau, cùng Zalo ZNS.

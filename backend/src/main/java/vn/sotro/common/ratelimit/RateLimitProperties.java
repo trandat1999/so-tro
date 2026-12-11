@@ -14,6 +14,9 @@ public record RateLimitProperties(
 		@DefaultValue("60") int publicInvoice,
 		@DefaultValue("10") int login,
 		@DefaultValue("5") int register,
-		@DefaultValue("30") int refresh
+		@DefaultValue("30") int refresh,
+		@DefaultValue("3") int forgotPassword,
+		@DefaultValue("10") int resetPassword,
+		@DefaultValue("5") int adminLogin
 ) {
 }

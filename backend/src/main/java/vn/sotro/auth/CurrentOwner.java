@@ -1,5 +1,6 @@
 package vn.sotro.auth;
 
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 /**
@@ -12,6 +13,9 @@ public final class CurrentOwner {
 	}
 
 	public static Long idOf(Jwt jwt) {
+		if ("ADMIN".equals(jwt.getClaimAsString("role"))) {
+			throw new AuthenticationCredentialsNotFoundException("Không phải tài khoản chủ trọ");
+		}
 		return Long.valueOf(jwt.getSubject());
 	}
 

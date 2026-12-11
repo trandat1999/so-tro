@@ -1,5 +1,6 @@
 package vn.sotro.auth;
 
+import java.time.Instant;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -25,6 +26,15 @@ public class Owner extends BaseEntity {
 	@Column(name = "password_hash", nullable = false, length = 100)
 	private String passwordHash;
 
+	@Column(name = "privacy_accepted_at")
+	private Instant privacyAcceptedAt;
+
+	@Column(name = "privacy_policy_version", length = 20)
+	private String privacyPolicyVersion;
+
+	@Column(name = "disabled_at")
+	private Instant disabledAt;
+
 	protected Owner() {
 	}
 
@@ -48,6 +58,35 @@ public class Owner extends BaseEntity {
 
 	public String getPasswordHash() {
 		return passwordHash;
+	}
+
+	public void changePasswordHash(String passwordHash) {
+		this.passwordHash = passwordHash;
+	}
+
+	public void acceptPrivacyPolicy(Instant at, String version) {
+		this.privacyAcceptedAt = at;
+		this.privacyPolicyVersion = version;
+	}
+
+	public Instant getPrivacyAcceptedAt() {
+		return privacyAcceptedAt;
+	}
+
+	public String getPrivacyPolicyVersion() {
+		return privacyPolicyVersion;
+	}
+
+	public Instant getDisabledAt() {
+		return disabledAt;
+	}
+
+	public void disable(Instant at) {
+		this.disabledAt = at;
+	}
+
+	public void enable() {
+		this.disabledAt = null;
 	}
 
 }

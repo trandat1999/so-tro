@@ -1,6 +1,7 @@
 package vn.sotro.auth;
 
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -9,10 +10,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import vn.sotro.auth.dto.ChangePasswordRequest;
+import vn.sotro.auth.dto.ForgotPasswordRequest;
+import vn.sotro.auth.dto.ForgotPasswordResponse;
 import vn.sotro.auth.dto.LoginRequest;
 import vn.sotro.auth.dto.OwnerResponse;
 import vn.sotro.auth.dto.RefreshRequest;
 import vn.sotro.auth.dto.RegisterRequest;
+import vn.sotro.auth.dto.ResetPasswordRequest;
 import vn.sotro.auth.dto.TokenResponse;
 
 @RestController
@@ -50,6 +55,24 @@ public class AuthController {
 	@GetMapping("/me")
 	OwnerResponse me(@CurrentOwnerId Long ownerId) {
 		return authService.currentOwner(ownerId);
+	}
+
+	@PostMapping("/change-password")
+	ResponseEntity<TokenResponse> changePassword(@CurrentOwnerId Long ownerId,
+			@Valid @RequestBody ChangePasswordRequest request) {
+		return ResponseEntity.ok()
+				.cacheControl(CacheControl.noStore())
+				.body(authService.changePassword(ownerId, request));
+	}
+
+	@PostMapping("/forgot-password")
+	ResponseEntity<ForgotPasswordResponse> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(authService.forgotPassword(request));
+	}
+
+	@PostMapping("/reset-password")
+	ResponseEntity<TokenResponse> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(authService.resetPassword(request));
 	}
 
 }

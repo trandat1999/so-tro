@@ -333,3 +333,36 @@ Ghi lại các quyết định nghiệp vụ và kỹ thuật, theo quy ước t
 - Hóa đơn (lập cả nhà và hóa đơn cuối khi trả phòng) lấy giá riêng nếu có, không thì lấy giá nhà. Đơn giá được chép vào dòng hóa đơn, nên hóa đơn đã lập không đổi khi sửa giá sau này.
 - Sửa giá của nhà không đụng các phòng đã đặt giá riêng.
 - Xóa phòng hoặc xóa dịch vụ thì giá riêng đi theo (khóa ngoại ON DELETE CASCADE).
+
+## Đổi mật khẩu và quên mật khẩu
+
+- **Đổi mật khẩu** (`POST /auth/change-password`, phải đăng nhập): cần mật khẩu hiện tại. Mật khẩu mới 8–72 ký tự và phải khác mật khẩu cũ. Sai mật khẩu hiện tại trả 400 `INVALID_CURRENT_PASSWORD` (không trả 401, để app không bị đăng xuất). Sau khi đổi, xóa mọi refresh token rồi cấp phiên mới cho thiết bị đang dùng. Điện thoại khác phải đăng nhập lại. Xóa hẳn token chứ không thu hồi: token cũ gửi lại bị coi là hết hạn (`REFRESH_TOKEN_INVALID`), không bị coi là đánh cắp (nếu thu hồi, phiên vừa cấp cũng bị hủy khi điện thoại cũ tự làm mới).
+- **Quên mật khẩu:** mã 6 số, hiệu lực 10 phút, tối đa 5 lần nhập sai (test hạ còn 2), chỉ lưu hash BCrypt. Hết hạn hoặc hết lượt thì xóa mã. Sai mã, hết hạn, hết lượt hay số chưa đăng ký đều trả cùng thông báo `INVALID_RESET_CODE`. Số chưa đăng ký vẫn so sánh với hash giả để không lộ qua thời gian phản hồi. Đặt lại thành công thì đổi mật khẩu, xóa mã, xóa mọi phiên và trả token để đăng nhập luôn.
+- **Chưa có SMS.** `app.password-reset.expose-code` (mặc định true khi chạy `spring-boot:run` để thử trên máy): API trả `devCode` chỉ khi số đã đăng ký, giao diện hiện mã. Docker production truyền `PASSWORD_RESET_EXPOSE_CODE=false`. Khi tắt, `POST /auth/forgot-password` trả 503 `PASSWORD_RESET_UNAVAILABLE` cho mọi số, không tra cứu tài khoản, không tạo mã. Không bật true trên server công khai: ai biết số điện thoại cũng đặt lại được mật khẩu.
+- **Giới hạn theo IP mỗi phút:** xin mã 3 lần, đặt lại mật khẩu 10 lần. Cấu hình `RATE_LIMIT_FORGOT_PASSWORD`, `RATE_LIMIT_RESET_PASSWORD`. Nginx vẫn giới hạn cả nhóm `/api/v1/auth/`.
+- Gửi mã qua tin nhắn để sau (cùng Zalo ZNS). Khi có kênh gửi, tắt `expose-code` và gửi mã thay vì trả trong API.
+
+## Trang quản trị
+
+- **Tài khoản riêng**, bảng `admin_account`, không phải một dòng trong `owner`. Token có claim `role` = `ADMIN` hoặc `OWNER`. Token cũ không có claim được coi là chủ trọ. `/api/v1/admin/**` chỉ `ADMIN` (trừ đăng nhập, làm mới, đăng xuất). Các API còn lại chỉ `OWNER`. Chủ trọ gọi API quản trị thì 403. Quản trị gọi API chủ trọ thì 403. `CurrentOwner` từ chối token quản trị để id quản trị không bị dùng như `owner_id`.
+- **Phiên quản trị** nằm ở `admin_refresh_token`, xoay vòng và phát hiện dùng lại giống chủ trọ. Giao diện lưu token ở `sotro.admin.tokens`, tách khỏi `sotro.tokens`.
+- **Tạo tài khoản một lần** lúc khởi động từ `ADMIN_PHONE` / `ADMIN_PASSWORD`. Đã có số đó thì không ghi đè mật khẩu. Cả hai để trống thì không tạo. Máy dev có mặc định trong `application.yml`. Docker production truyền chuỗi rỗng khi `.env` không đặt, để không dùng mật khẩu mặc định. Đăng nhập quản trị giới hạn 5 lần/phút/IP (`RATE_LIMIT_ADMIN_LOGIN`).
+- **Số liệu:** số chủ trọ, chủ mới trong tháng, tài khoản đang khóa, nhà, phòng theo trạng thái, hợp đồng đang ở, khách thuê. Tiền là tổng hóa đơn chủ trọ đã lập (phải thu, đã thu, còn nợ) của tháng hiện tại và 6 tháng gần đây. Đây không phải phí phần mềm. Giao diện ghi rõ điều đó.
+- **Danh sách và chi tiết chủ trọ:** tìm theo tên hoặc số điện thoại, phân trang. Chi tiết có nhà, địa chỉ, số tài khoản nhận tiền đã che (chỉ 4 số cuối). Không hiện số CCCD, số điện thoại khách thuê.
+- **Đặt lại mật khẩu** (`POST /admin/owners/{id}/password`): 8–72 ký tự, xóa refresh token và mã quên mật khẩu của chủ đó. **Khóa / mở khóa** (`disabled_at`): khóa thì xóa phiên; access token còn hạn bị filter trả 403 `ACCOUNT_DISABLED` ngay, không đợi 15 phút. Sai mật khẩu khi đăng nhập vẫn 401, không lộ tài khoản đang khóa. Đăng ký bằng đúng số điện thoại quản trị bị từ chối như số đã có người dùng.
+- **Đường dẫn:** `/quan-tri/dang-nhap`, `/quan-tri`, `/quan-tri/chu-tro`. Thẻ robots `noindex`. Không đặt link từ trang đăng nhập chủ trọ.
+
+## Điều khoản và chính sách quyền riêng tư
+
+Căn cứ đã đọc trên văn bản công bố: Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 (hiệu lực 01/01/2026) và Nghị định 356/2025/NĐ-CP (hiệu lực 01/01/2026).
+
+- **Vai trò:** người vận hành là bên kiểm soát và xử lý dữ liệu tài khoản chủ trọ (họ tên, số điện thoại, mật khẩu đã băm, nhà trọ, tài khoản nhận tiền). Chủ trọ là bên kiểm soát dữ liệu khách thuê. Người vận hành chỉ xử lý dữ liệu khách theo thao tác của chủ trọ, không dùng cho mục đích riêng, không mua bán.
+- **Số CCCD/CMND** là dữ liệu cá nhân cơ bản (số định danh cá nhân, khoản 7 Điều 3 Nghị định 356). **Ảnh thẻ** mới là dữ liệu nhạy cảm (điểm i khoản 1 Điều 4) và phần mềm không lưu ảnh thẻ. Số tài khoản nhận tiền là dữ liệu cơ bản (khoản 10 Điều 3), không phải mật khẩu ngân hàng hay lịch sử giao dịch.
+- **Đồng ý khi đăng ký** (Điều 9 Luật, Điều 6 Nghị định): ô không tích sẵn, một mục đích (tạo tài khoản và vận hành phần mềm), không gộp quảng cáo. Im lặng không tính là đồng ý. `POST /auth/register` bắt `acceptPrivacy=true`. Server tự ghi `owner.privacy_accepted_at` và `privacy_policy_version` (`2026-12-11`), không nhận mốc thời gian từ client. Thiếu ô thì 400 `VALIDATION_ERROR`.
+- **Số CCCD mới** chỉ lưu khi chủ trọ gửi `idNumberBasisConfirmed=true` (đã có đồng ý của khách, hoặc căn cứ pháp luật như khai báo tạm trú). Thiếu hoặc `false` thì 400 `ID_NUMBER_BASIS_REQUIRED`. Thời điểm ghi vào `tenant.id_number_basis_confirmed_at`. Sửa khách mà không gửi số thì giữ nguyên mốc. Gửi chuỗi rỗng để xóa số thì xóa luôn mốc. Đổi số thì phải xác nhận lại.
+- **Trang:** `/dieu-khoan` và `/chinh-sach`, không cần đăng nhập, mở được cả khi đã đăng nhập. Liên kết ở đăng nhập, đăng ký, quên mật khẩu, Cài đặt và trang hóa đơn công khai. Liên kết trong ô đồng ý mở tab mới để khỏi mất form.
+- **VietQR:** trang hóa đơn gửi tên ngân hàng, số tài khoản, số tiền và nội dung chuyển khoản tới dịch vụ vẽ mã. Không gửi số CCCD.
+- **Chuyển dữ liệu ra nước ngoài:** nếu máy chủ đặt ngoài Việt Nam thì là chuyển dữ liệu xuyên biên giới (Điều 20 Luật). Người vận hành phải làm đánh giá tác động và nộp hồ sơ trong 60 ngày kể từ lần chuyển đầu. Nên đặt máy chủ tại Việt Nam.
+- **Hồ sơ đánh giá tác động xử lý dữ liệu** (Điều 21, 22 và khoản 2 Điều 33): hộ kinh doanh và doanh nghiệp siêu nhỏ được miễn, trừ khi kinh doanh dịch vụ xử lý dữ liệu, xử lý dữ liệu nhạy cảm, hoặc xử lý dữ liệu của số lượng lớn chủ thể (Điều 38). Người vận hành tự xác định mình có thuộc diện miễn hay không. Hai trang này không thay cho hồ sơ đó.
+- **Liên hệ:** điền số điện thoại và email thật vào `frontend/src/app/features/legal/legal-meta.ts` (`LEGAL_OPERATOR`) trước khi mở đăng ký công khai. Để trống thì trang chính sách hiện cảnh báo. Đổi nội dung chính sách thì tăng `LEGAL_POLICY_VERSION` và `PrivacyPolicy.VERSION` cùng một lúc.
+- **Thời hạn trả lời yêu cầu** ghi trên trang theo Điều 5 Nghị định 356: nhận trong 02 ngày làm việc; xem/sửa 10 ngày (15 nếu nhờ bên khác); rút đồng ý, hạn chế, phản đối 15 ngày (20); xóa 20 ngày (30). Gia hạn một lần, không quá đúng khoảng đó.

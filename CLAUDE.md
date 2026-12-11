@@ -122,7 +122,8 @@ Tất cả bảng nghiệp vụ có `id`, `created_at`, `updated_at` và (trừ 
 
 ## 8. API (REST, prefix `/api/v1`)
 
-- Auth: `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me`
+- Auth: `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password`, `POST /auth/forgot-password`, `POST /auth/reset-password`
+- Quản trị (chỉ tài khoản admin, không phải chủ trọ): `POST /admin/login`, `POST /admin/refresh`, `POST /admin/logout`, `GET /admin/me`, `GET /admin/summary`, `GET /admin/owners`, `GET /admin/owners/{id}`, `POST /admin/owners/{id}/password`, `POST /admin/owners/{id}/disable`, `POST /admin/owners/{id}/enable`
 - CRUD: `/properties`, `/properties/{id}/rooms`, `/services`, `/tenants`
 - Hợp đồng: `/contracts` (CRUD), `POST /contracts/{id}/end`
 - Chỉ số: `GET /meter-readings?propertyId=&period=`, `PUT /meter-readings/bulk`

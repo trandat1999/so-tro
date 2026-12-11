@@ -18,6 +18,7 @@ import { applyServerErrors, validateForm } from '../../shared/form/form-errors';
 import { FormFieldComponent } from '../../shared/form/form-field.component';
 import { PHONE_ERROR_MESSAGE, PHONE_PATTERN } from '../../shared/form/validators';
 import { DialogActionsComponent } from '../../shared/ui/dialog-actions.component';
+import { APP_PATHS } from '../../core/app-paths';
 import { TenantApi } from './tenant.api';
 import { Tenant } from './tenant.models';
 import {
@@ -35,6 +36,14 @@ export interface TenantFormData {
 function idNumberValidator(control: AbstractControl<string>): ValidationErrors | null {
   const value = normalizeIdNumber(control.value ?? '');
   return value === '' || ID_NUMBER_PATTERN.test(value) ? null : { pattern: true };
+}
+
+/** Số CCCD mới chỉ được lưu khi ô xác nhận đang bật. Ô này không được tích sẵn. */
+function idNumberBasisValidator(control: AbstractControl): ValidationErrors | null {
+  const idNumber = normalizeIdNumber(String(control.get('idNumber')?.value ?? ''));
+  const clear = control.get('clearIdNumber')?.value === true;
+  const confirmed = control.get('idNumberBasisConfirmed')?.value === true;
+  return !clear && idNumber !== '' && !confirmed ? { idBasis: true } : null;
 }
 
 /** Form thêm/sửa khách thuê. Dùng ở trang Khách thuê và ngay trong form tạo hợp đồng. */
@@ -89,6 +98,20 @@ function idNumberValidator(control: AbstractControl<string>): ValidationErrors |
           Xóa số CCCD đã lưu
         </label>
       }
+      @if (showIdBasis()) {
+        <p class="id-notice">
+          Số CCCD/CMND là dữ liệu cá nhân. Sổ Trọ không lưu ảnh thẻ. Chỉ nhập khi khách đã đồng ý,
+          hoặc khi pháp luật bắt bạn phải lưu (ví dụ khai báo tạm trú).
+          <a [href]="privacyPath" target="_blank" rel="noopener">Xem chính sách</a>
+        </p>
+        <label nz-checkbox formControlName="idNumberBasisConfirmed" class="clear-id">
+          Tôi xác nhận đã có sự đồng ý của khách thuê, hoặc phải lưu số này để làm thủ tục theo pháp
+          luật.
+        </label>
+        @if (form.hasError('idBasis') && form.touched) {
+          <p class="id-error">Hãy xác nhận căn cứ lưu số CCCD trước khi lưu.</p>
+        }
+      }
       <app-form-field label="Quê quán" [control]="form.controls.hometown">
         <input nz-input nzSize="large" formControlName="hometown" autocomplete="off" />
       </app-form-field>
@@ -114,6 +137,21 @@ function idNumberValidator(control: AbstractControl<string>): ValidationErrors |
       display: block;
       margin: -8px 0 16px;
       font-size: 16px;
+      line-height: 1.45;
+    }
+    .id-notice {
+      margin: -4px 0 10px;
+      font-size: 16px;
+      line-height: 1.5;
+      color: #434343;
+    }
+    .id-notice a {
+      color: #1565c0;
+    }
+    .id-error {
+      margin: -8px 0 16px;
+      font-size: 15px;
+      color: #cf1322;
     }
   `,
 })
@@ -128,20 +166,32 @@ export class TenantFormDialog {
   protected readonly idNumberHint = this.data.tenant?.idNumberMasked
     ? `Đang lưu: ${this.data.tenant.idNumberMasked}. Để trống nếu không đổi.`
     : 'Không bắt buộc. Gồm 9 hoặc 12 chữ số; chỉ mình bạn xem được.';
+  protected readonly privacyPath = APP_PATHS.privacy;
 
   private readonly initial = tenantToFormValue(this.data.tenant);
-  protected readonly form = inject(NonNullableFormBuilder).group({
+  protected readonly form = inject(NonNullableFormBuilder).group(
+    {
     fullName: [this.initial.fullName, [Validators.required, Validators.maxLength(100)]],
     phone: [this.initial.phone, [Validators.pattern(PHONE_PATTERN), Validators.maxLength(20)]],
     idNumber: [this.initial.idNumber, [idNumberValidator]],
     clearIdNumber: [this.initial.clearIdNumber],
+    idNumberBasisConfirmed: [this.initial.idNumberBasisConfirmed],
     hometown: [this.initial.hometown, [Validators.maxLength(255)]],
     birthYear: [
       this.initial.birthYear as number | null,
       [Validators.min(1900), Validators.max(2100)],
     ],
     note: [this.initial.note, [Validators.maxLength(500)]],
-  });
+    },
+    { validators: [idNumberBasisValidator] },
+  );
+
+  protected showIdBasis(): boolean {
+    return (
+      normalizeIdNumber(this.form.controls.idNumber.value) !== '' &&
+      !this.form.controls.clearIdNumber.value
+    );
+  }
 
   constructor() {
     // Chọn "xóa CCCD" thì khóa ô nhập số mới để không gửi mâu thuẫn.

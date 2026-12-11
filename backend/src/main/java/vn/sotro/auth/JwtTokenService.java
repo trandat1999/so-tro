@@ -30,10 +30,19 @@ public class JwtTokenService {
 	}
 
 	public String createAccessToken(Long ownerId) {
+		return encode(ownerId, "OWNER");
+	}
+
+	public String createAdminAccessToken(Long adminId) {
+		return encode(adminId, "ADMIN");
+	}
+
+	private String encode(Long subjectId, String role) {
 		Instant now = clock.instant();
 		JwtClaimsSet claims = JwtClaimsSet.builder()
 				.issuer(ISSUER)
-				.subject(ownerId.toString())
+				.subject(subjectId.toString())
+				.claim("role", role)
 				.issuedAt(now)
 				.expiresAt(now.plus(properties.accessTokenTtl()))
 				.build();

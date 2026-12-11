@@ -1,5 +1,6 @@
 package vn.sotro.tenant;
 
+import java.time.Instant;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
@@ -37,6 +38,10 @@ public class Tenant extends OwnerScopedEntity {
 
 	@Column(length = 500)
 	private String note;
+
+	/** Thời điểm chủ trọ xác nhận căn cứ lưu số CCCD. Xóa cùng lúc với số. */
+	@Column(name = "id_number_basis_confirmed_at")
+	private Instant idNumberBasisConfirmedAt;
 
 	protected Tenant() {
 	}
@@ -84,6 +89,14 @@ public class Tenant extends OwnerScopedEntity {
 
 	public String getNote() {
 		return note;
+	}
+
+	public Instant getIdNumberBasisConfirmedAt() {
+		return idNumberBasisConfirmedAt;
+	}
+
+	public void setIdNumberBasisConfirmedAt(Instant idNumberBasisConfirmedAt) {
+		this.idNumberBasisConfirmedAt = idNumberBasisConfirmedAt;
 	}
 
 }

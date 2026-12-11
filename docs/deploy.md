@@ -131,6 +131,8 @@ Giám sát: **chưa có công cụ theo dõi lỗi bên ngoài** (Sentry...). Hi
 
 - `.env` chỉ nằm trên VPS, quyền `600`, không commit, không gửi qua chat.
 - Đổi `JWT_SECRET`: mọi người dùng bị đăng xuất, chấp nhận được. Sửa `.env` rồi `up -d`.
+- `PASSWORD_RESET_EXPOSE_CODE` phải là `false` trên server. Bật `true` thì API trả mã quên mật khẩu cho người gọi: ai biết số điện thoại cũng đặt lại được mật khẩu. Khi chưa có SMS, chủ trọ quên mật khẩu thì người vận hành đặt lại trong trang quản trị (`/quan-tri`), mục chi tiết chủ trọ.
+- `ADMIN_PHONE` và `ADMIN_PASSWORD` (8–72 ký tự) tạo tài khoản quản trị lần đầu. Docker production truyền chuỗi rỗng nếu biến không có trong `.env`, nên không dùng mật khẩu mặc định của máy dev. Tài khoản đã có thì khởi động lại không đổi mật khẩu. Đăng nhập tại `https://DOMAIN/quan-tri/dang-nhap`.
 - **Không đổi `CRYPTO_KEY`** trừ khi đã có kế hoạch giải mã lại dữ liệu cũ (đổi là mất CCCD đã lưu).
 - Đổi `POSTGRES_PASSWORD` sau khi database đã tạo: phải đổi trong Postgres trước (`docker compose -f docker-compose.prod.yml exec db psql -U sotro -c "ALTER USER sotro PASSWORD '...'"`), rồi mới sửa `.env` và `up -d`.
 - Không in/dán nội dung `.env`, token hay số CCCD vào log hoặc issue.

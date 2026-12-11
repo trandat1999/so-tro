@@ -15,7 +15,16 @@ import {
 } from 'rxjs';
 import { API_BASE, SKIP_ERROR_TOAST } from '../api/api-config';
 import { APP_PATHS } from '../app-paths';
-import { AuthTokens, LoginRequest, Owner, RegisterRequest, TokenResponse } from './auth.models';
+import {
+  AuthTokens,
+  ChangePasswordRequest,
+  ForgotPasswordResponse,
+  LoginRequest,
+  Owner,
+  RegisterRequest,
+  ResetPasswordRequest,
+  TokenResponse,
+} from './auth.models';
 import { TOKEN_STORAGE_KEY, TokenStorage } from './token-storage';
 
 /** Tên khóa Web Locks: chỉ một tab được refresh tại một thời điểm. */
@@ -61,6 +70,24 @@ export class AuthService {
   register(request: RegisterRequest): Observable<void> {
     return this.http
       .post<TokenResponse>(`${API_BASE}/auth/register`, request)
+      .pipe(this.storeTokens());
+  }
+
+  /** Đổi mật khẩu khi đang đăng nhập. Server cấp phiên mới và đăng xuất các thiết bị khác. */
+  changePassword(request: ChangePasswordRequest): Observable<void> {
+    return this.http
+      .post<TokenResponse>(`${API_BASE}/auth/change-password`, request)
+      .pipe(this.storeTokens());
+  }
+
+  forgotPassword(phone: string): Observable<ForgotPasswordResponse> {
+    return this.http.post<ForgotPasswordResponse>(`${API_BASE}/auth/forgot-password`, { phone });
+  }
+
+  /** Đặt mật khẩu mới bằng mã 6 số và đăng nhập luôn. */
+  resetPassword(request: ResetPasswordRequest): Observable<void> {
+    return this.http
+      .post<TokenResponse>(`${API_BASE}/auth/reset-password`, request)
       .pipe(this.storeTokens());
   }
 

@@ -36,7 +36,8 @@ class PublicInvoiceApiTest extends IntegrationTest {
 				.andExpect(status().isCreated())).get("id").asLong();
 		long roomId = createRoom(owner, propertyId, "P101", 1);
 		long tenantId = read(postAs(owner, "/api/v1/tenants", body("fullName", TENANT_NAME, "phone", TENANT_PHONE,
-				"idNumber", TENANT_CCCD, "hometown", "Bắc Ninh")).andExpect(status().isCreated())).get("id").asLong();
+				"idNumber", TENANT_CCCD, "idNumberBasisConfirmed", true, "hometown", "Bắc Ninh"))
+				.andExpect(status().isCreated())).get("id").asLong();
 		long contractId = read(postAs(owner, "/api/v1/contracts", body("roomId", roomId, "startDate", "2026-01-01",
 				"rentPrice", 3_000_000, "deposit", 0, "billingDay", 5, "tenantIds", List.of(tenantId),
 				"representativeTenantId", tenantId)).andExpect(status().isCreated())).get("id").asLong();

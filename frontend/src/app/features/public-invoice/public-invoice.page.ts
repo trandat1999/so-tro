@@ -15,6 +15,7 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzTagModule } from 'ng-zorro-antd/tag';
 import { firstValueFrom } from 'rxjs';
+import { LegalLinksComponent } from '../legal/legal-links.component';
 import { DisplayDatePipe } from '../../shared/date/display-date.pipe';
 import { formatDisplayDateTime } from '../../shared/date/dates';
 import { formatPeriod } from '../../shared/date/period';
@@ -41,7 +42,7 @@ export function safeQrUrl(url: string | null | undefined): string | null {
  */
 @Component({
   selector: 'app-public-invoice-page',
-  imports: [NzButtonModule, NzIconModule, NzTagModule, DisplayDatePipe, VndPipe],
+  imports: [NzButtonModule, NzIconModule, NzTagModule, DisplayDatePipe, VndPipe, LegalLinksComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './public-invoice.page.html',
   styleUrl: './public-invoice.page.scss',

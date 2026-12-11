@@ -25,7 +25,8 @@ class TenantApiTest extends IntegrationTest {
 		TestOwner owner = registerOwner("Chủ trọ");
 
 		postAs(owner, TENANTS, body("fullName", "Nguyễn Văn An", "phone", "0912 345 678",
-				"idNumber", "001 234 567 890", "hometown", "Bắc Ninh", "birthYear", 1995))
+				"idNumber", "001 234 567 890", "idNumberBasisConfirmed", true, "hometown", "Bắc Ninh",
+				"birthYear", 1995))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.phone").value("0912345678"))
 				.andExpect(jsonPath("$.idNumberMasked").value("********7890"))
@@ -36,10 +37,13 @@ class TenantApiTest extends IntegrationTest {
 	void fullIdNumberIsEncryptedInDatabaseAndNeverReturned() throws Exception {
 		TestOwner owner = registerOwner("Chủ trọ");
 
-		long id = read(postAs(owner, TENANTS, body("fullName", "Trần Thị B", "idNumber", CCCD))
-				.andExpect(status().isCreated())).get("id").asLong();
+		long id = read(postAs(owner, TENANTS, body("fullName", "Trần Thị B", "idNumber", CCCD,
+				"idNumberBasisConfirmed", true)).andExpect(status().isCreated())).get("id").asLong();
 
 		String stored = jdbc.queryForObject("select id_number from tenant where id = ?", String.class, id);
+		Boolean basisStored = jdbc.queryForObject(
+				"select id_number_basis_confirmed_at is not null from tenant where id = ?", Boolean.class, id);
+		assertThat(basisStored).isTrue();
 		assertThat(stored).isNotNull().doesNotContain(CCCD);
 		String detail = getAs(owner, TENANT, id).andReturn().getResponse().getContentAsString();
 		assertThat(detail).doesNotContain(CCCD);
@@ -64,6 +68,21 @@ class TenantApiTest extends IntegrationTest {
 		putAs(owner, TENANT, body("fullName", "Lê Văn C", "idNumber", ""), id)
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.idNumberMasked").isEmpty());
+		Boolean basisStored = jdbc.queryForObject(
+				"select id_number_basis_confirmed_at is not null from tenant where id = ?", Boolean.class, id);
+		assertThat(basisStored).isFalse();
+	}
+
+	@Test
+	void storingIdNumberRequiresAConfirmedBasis() throws Exception {
+		TestOwner owner = registerOwner("Chủ trọ");
+
+		postAs(owner, TENANTS, body("fullName", "Khách", "idNumber", CCCD))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("ID_NUMBER_BASIS_REQUIRED"));
+		postAs(owner, TENANTS, body("fullName", "Khách", "idNumber", CCCD, "idNumberBasisConfirmed", false))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("ID_NUMBER_BASIS_REQUIRED"));
 	}
 
 	@Test
@@ -128,8 +147,14 @@ class TenantApiTest extends IntegrationTest {
 	}
 
 	private long createTenant(TestOwner owner, String fullName, String idNumber) throws Exception {
-		return read(postAs(owner, TENANTS, body("fullName", fullName, "idNumber", idNumber))
-				.andExpect(status().isCreated())).get("id").asLong();
+		var payload = body("fullName", fullName);
+		if (idNumber != null) {
+			payload.put("idNumber", idNumber);
+			if (!idNumber.isBlank()) {
+				payload.put("idNumberBasisConfirmed", true);
+			}
+		}
+		return read(postAs(owner, TENANTS, payload).andExpect(status().isCreated())).get("id").asLong();
 	}
 
 }

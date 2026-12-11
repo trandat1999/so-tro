@@ -7,11 +7,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 import vn.sotro.support.IntegrationTest;
 
 class AuthIntegrationTest extends IntegrationTest {
+
+	@Autowired
+	OwnerRepository owners;
 
 	@Test
 	void registerCreatesOwnerAndReturnsTokens() throws Exception {
@@ -24,6 +28,25 @@ class AuthIntegrationTest extends IntegrationTest {
 				.andReturn().getResponse().getContentAsString();
 
 		assertThat(responseBody).doesNotContain(PASSWORD);
+	}
+
+	@Test
+	void registerStoresPrivacyConsentAndRejectsWhenMissing() throws Exception {
+		String phone = randomPhone();
+		postJson("/api/v1/auth/register", body("name", "Chủ trọ", "phone", phone, "password", PASSWORD))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+		postJson("/api/v1/auth/register",
+				body("name", "Chủ trọ", "phone", phone, "password", PASSWORD, "acceptPrivacy", false))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+				.andExpect(jsonPath("$.fieldErrors[*].field").value(hasItem("acceptPrivacy")));
+
+		register("Chủ trọ", phone, PASSWORD).andExpect(status().isCreated());
+
+		Owner saved = owners.findByPhone(phone).orElseThrow();
+		assertThat(saved.getPrivacyAcceptedAt()).isNotNull();
+		assertThat(saved.getPrivacyPolicyVersion()).isEqualTo(PrivacyPolicy.VERSION);
 	}
 
 	@Test
@@ -126,7 +149,8 @@ class AuthIntegrationTest extends IntegrationTest {
 	}
 
 	private ResultActions register(String name, String phone, String password) throws Exception {
-		return postJson("/api/v1/auth/register", body("name", name, "phone", phone, "password", password));
+		return postJson("/api/v1/auth/register",
+				body("name", name, "phone", phone, "password", password, "acceptPrivacy", true));
 	}
 
 	private ResultActions login(String phone, String password) throws Exception {

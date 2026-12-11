@@ -21,6 +21,15 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 	@Query("select t from RefreshToken t where t.tokenHash = :tokenHash")
 	Optional<RefreshToken> lockByTokenHash(@Param("tokenHash") String tokenHash);
 
+	/**
+	 * Xóa mọi refresh token của một chủ trọ khi đổi hoặc đặt lại mật khẩu.
+	 * Xóa hẳn (không thu hồi) để điện thoại cũ gửi token lên bị coi là không còn hiệu lực,
+	 * chứ không bị coi là token bị đánh cắp (thu hồi cả phiên vừa cấp).
+	 */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("delete from RefreshToken t where t.ownerId = :ownerId")
+	int deleteByOwnerId(@Param("ownerId") Long ownerId);
+
 	/** Thu hồi mọi refresh token còn hiệu lực của một chủ trọ (khi phát hiện token bị dùng lại). */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("update RefreshToken t set t.revokedAt = :now, t.updatedAt = :now "

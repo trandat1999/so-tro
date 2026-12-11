@@ -4,13 +4,23 @@ export const APP_PATHS = {
   home: '/',
   login: '/dang-nhap',
   register: '/dang-ky',
+  forgotPassword: '/quen-mat-khau',
+  terms: '/dieu-khoan',
+  privacy: '/chinh-sach',
   rooms: '/phong',
   meters: '/chot-so',
   invoices: '/hoa-don',
   debts: '/cong-no',
   tenants: '/khach-thue',
   settings: '/cai-dat',
+  adminLogin: '/quan-tri/dang-nhap',
+  adminHome: '/quan-tri',
+  adminOwners: '/quan-tri/chu-tro',
 } as const;
+
+export function adminOwnerPath(ownerId: number): string {
+  return `/quan-tri/chu-tro/${ownerId}`;
+}
 
 /** Chi tiết một phòng: /co-so/:propertyId/phong/:roomId */
 export function roomDetailPath(propertyId: number, roomId: number): string {

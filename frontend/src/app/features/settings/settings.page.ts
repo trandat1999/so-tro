@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
+import { LegalLinksComponent } from '../legal/legal-links.component';
 import { PropertyListComponent } from '../properties/property-list.component';
+import { ChangePasswordComponent } from './change-password.component';
 import { ServiceListComponent } from './services/service-list.component';
 
 /** Cài đặt: tài khoản, danh sách cơ sở (kèm thông tin ngân hàng) và dịch vụ/đơn giá. */
 @Component({
   selector: 'app-settings-page',
-  imports: [PropertyListComponent, ServiceListComponent],
+  imports: [PropertyListComponent, ServiceListComponent, ChangePasswordComponent, LegalLinksComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-property-list />
@@ -15,8 +17,10 @@ import { ServiceListComponent } from './services/service-list.component';
       <section class="panel">
         <h2 class="panel-title">Tài khoản</h2>
         <p class="row-line">{{ owner.name }} - {{ owner.phone }}</p>
+        <app-legal-links />
       </section>
     }
+    <app-change-password />
   `,
 })
 export class SettingsPage implements OnInit {

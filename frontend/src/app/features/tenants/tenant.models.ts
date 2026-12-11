@@ -19,6 +19,8 @@ export interface TenantRequest {
   fullName: string;
   phone: string | null;
   idNumber: string | null;
+  /** Bắt buộc true khi gửi số CCCD mới. */
+  idNumberBasisConfirmed: boolean;
   hometown: string | null;
   birthYear: number | null;
   note: string | null;

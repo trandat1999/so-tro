@@ -7,7 +7,7 @@ import {
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, switchMap, throwError } from 'rxjs';
-import { isApiUrl, isPublicAuthUrl } from '../api/api-config';
+import { isAdminApiUrl, isApiUrl, isPublicAuthUrl } from '../api/api-config';
 import { AuthService } from './auth.service';
 
 /** Đánh dấu yêu cầu đã được gửi lại sau khi refresh, để không refresh lặp vô hạn. */
@@ -21,6 +21,14 @@ function isUnauthorized(error: unknown): boolean {
   return error instanceof HttpErrorResponse && error.status === 401;
 }
 
+function isAccountDisabled(error: unknown): boolean {
+  return (
+    error instanceof HttpErrorResponse &&
+    error.status === 403 &&
+    (error.error as { code?: string } | null)?.code === 'ACCOUNT_DISABLED'
+  );
+}
+
 /**
  * Gắn Bearer token cho API. Khi gặp 401:
  * - nếu token đã được làm mới trong lúc yêu cầu này đang bay (access token hiện tại khác token đã gửi) thì chỉ
@@ -30,7 +38,7 @@ function isUnauthorized(error: unknown): boolean {
  * một lần, không thử tiếp.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  if (!isApiUrl(req.url) || isPublicAuthUrl(req.url)) {
+  if (!isApiUrl(req.url) || isPublicAuthUrl(req.url) || isAdminApiUrl(req.url)) {
     return next(req);
   }
 
@@ -53,6 +61,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(authorized).pipe(
     catchError((error: unknown) => {
+      if (isAccountDisabled(error)) {
+        endSession();
+        return throwError(() => error);
+      }
       if (
         !isUnauthorized(error) ||
         req.context.get(RETRIED_AFTER_REFRESH) ||

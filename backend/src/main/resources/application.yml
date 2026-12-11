@@ -59,6 +59,13 @@ app:
     access-token-ttl: 15m
     refresh-token-ttl: 30d
 
+  # Quên mật khẩu. expose-code=true chỉ để chạy thử trên máy (API trả mã 6 số).
+  # Docker production luôn truyền PASSWORD_RESET_EXPOSE_CODE=false.
+  password-reset:
+    expose-code: ${PASSWORD_RESET_EXPOSE_CODE:true}
+    ttl: 10m
+    max-attempts: 5
+
   # Giới hạn số yêu cầu theo địa chỉ IP trong mỗi cửa sổ (mặc định 1 phút). Vượt mức thì trả 429 RATE_LIMITED.
   rate-limit:
     window: ${RATE_LIMIT_WINDOW:1m}
@@ -66,3 +73,14 @@ app:
     login: ${RATE_LIMIT_LOGIN:10}
     register: ${RATE_LIMIT_REGISTER:5}
     refresh: ${RATE_LIMIT_REFRESH:30}
+    forgot-password: ${RATE_LIMIT_FORGOT_PASSWORD:3}
+    reset-password: ${RATE_LIMIT_RESET_PASSWORD:10}
+    admin-login: ${RATE_LIMIT_ADMIN_LOGIN:5}
+
+  # Tài khoản quản trị, tạo một lần khi khởi động nếu chưa có.
+  # Mặc định dưới đây chỉ để chạy thử trên máy. Production phải đặt ADMIN_PHONE và ADMIN_PASSWORD thật,
+  # và docker-compose.prod.yml truyền chuỗi rỗng khi chưa cấu hình để không dùng mật khẩu mặc định.
+  admin:
+    name: ${ADMIN_NAME:Quản trị}
+    phone: ${ADMIN_PHONE:0900000001}
+    password: ${ADMIN_PASSWORD:admin-dev-only-change-me}

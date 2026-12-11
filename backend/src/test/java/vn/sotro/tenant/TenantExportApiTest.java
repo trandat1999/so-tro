@@ -23,7 +23,8 @@ class TenantExportApiTest extends IntegrationTest {
 	private long createTenant(TestOwner owner, String name, String phone, String idNumber, String hometown,
 			Integer birthYear) throws Exception {
 		return read(postAs(owner, "/api/v1/tenants", body("fullName", name, "phone", phone, "idNumber", idNumber,
-				"hometown", hometown, "birthYear", birthYear)).andExpect(status().isCreated())).get("id").asLong();
+				"idNumberBasisConfirmed", idNumber != null && !idNumber.isBlank(), "hometown", hometown,
+				"birthYear", birthYear)).andExpect(status().isCreated())).get("id").asLong();
 	}
 
 	private long startContract(TestOwner owner, long roomId, String startDate, long representative,

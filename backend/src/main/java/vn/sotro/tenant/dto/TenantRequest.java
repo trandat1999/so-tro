@@ -29,6 +29,12 @@ public record TenantRequest(
 		Integer birthYear,
 
 		@Size(max = 500, message = "Ghi chú không được quá 500 ký tự")
-		String note
+		String note,
+
+		/**
+		 * Bắt buộc {@code true} khi gửi số CCCD mới.
+		 * Chủ trọ xác nhận đã có sự đồng ý của khách, hoặc căn cứ pháp luật (ví dụ khai báo tạm trú).
+		 */
+		Boolean idNumberBasisConfirmed
 ) {
 }

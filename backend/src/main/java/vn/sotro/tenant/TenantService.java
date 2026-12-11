@@ -1,5 +1,7 @@
 package vn.sotro.tenant;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -24,10 +26,12 @@ public class TenantService {
 
 	private final TenantRepository tenants;
 	private final List<TenantDeletionGuard> deletionGuards;
+	private final Clock clock;
 
-	public TenantService(TenantRepository tenants, List<TenantDeletionGuard> deletionGuards) {
+	public TenantService(TenantRepository tenants, List<TenantDeletionGuard> deletionGuards, Clock clock) {
 		this.tenants = tenants;
 		this.deletionGuards = deletionGuards;
+		this.clock = clock;
 	}
 
 	public PageResponse<TenantResponse> list(Long ownerId, String query, Pageable pageable) {
@@ -42,18 +46,22 @@ public class TenantService {
 	@Transactional
 	public TenantResponse create(Long ownerId, TenantRequest request) {
 		String idNumber = normalizeIdNumber(request.idNumber()).orElse(null);
+		Instant basisAt = basisForStoredNumber(idNumber, request.idNumberBasisConfirmed());
 		Tenant tenant = new Tenant(ownerId, request.fullName().trim(), normalizePhone(request.phone()).orElse(null),
 				idNumber, Texts.blankToNull(request.hometown()), request.birthYear(),
 				Texts.blankToNull(request.note()));
+		tenant.setIdNumberBasisConfirmedAt(basisAt);
 		return TenantResponse.from(tenants.save(tenant));
 	}
 
 	@Transactional
 	public TenantResponse update(Long ownerId, Long tenantId, TenantRequest request) {
 		Tenant tenant = requireOwned(ownerId, tenantId);
-		tenant.update(request.fullName().trim(), normalizePhone(request.phone()).orElse(null),
-				resolveIdNumber(request.idNumber(), tenant.getIdNumber()),
+		String idNumber = resolveIdNumber(request.idNumber(), tenant.getIdNumber());
+		Instant basisAt = basisAfterUpdate(request, idNumber, tenant.getIdNumberBasisConfirmedAt());
+		tenant.update(request.fullName().trim(), normalizePhone(request.phone()).orElse(null), idNumber,
 				Texts.blankToNull(request.hometown()), request.birthYear(), Texts.blankToNull(request.note()));
+		tenant.setIdNumberBasisConfirmedAt(basisAt);
 		return TenantResponse.from(tenant);
 	}
 
@@ -77,6 +85,26 @@ public class TenantService {
 		}
 		return tenants.findByOwnerIdAndIdIn(ownerId, ids).stream()
 				.collect(Collectors.toMap(Tenant::getId, Function.identity()));
+	}
+
+	/** Số mới cần xác nhận căn cứ và đóng dấu thời điểm. Không có số thì không giữ mốc xác nhận. */
+	private Instant basisForStoredNumber(String idNumber, Boolean confirmed) {
+		if (idNumber == null) {
+			return null;
+		}
+		if (!Boolean.TRUE.equals(confirmed)) {
+			throw BusinessException.badRequest("ID_NUMBER_BASIS_REQUIRED",
+					"Cần xác nhận đã có sự đồng ý của khách thuê hoặc căn cứ pháp luật trước khi lưu số CCCD");
+		}
+		return clock.instant();
+	}
+
+	/** null: giữ số cũ và mốc cũ. Chuỗi rỗng: xóa số và xóa mốc. Số mới: xin xác nhận lại. */
+	private Instant basisAfterUpdate(TenantRequest request, String resolvedIdNumber, Instant previousBasis) {
+		if (request.idNumber() == null) {
+			return previousBasis;
+		}
+		return basisForStoredNumber(resolvedIdNumber, request.idNumberBasisConfirmed());
 	}
 
 	private Optional<String> normalizePhone(String raw) {

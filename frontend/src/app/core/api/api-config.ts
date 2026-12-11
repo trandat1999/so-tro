@@ -18,11 +18,23 @@ const PUBLIC_AUTH_PATHS = [
   '/auth/register',
   '/auth/refresh',
   '/auth/logout',
+  '/auth/forgot-password',
+  '/auth/reset-password',
   '/public/',
 ];
 
 export function isApiUrl(url: string): boolean {
   return url.startsWith(`${API_BASE}/`);
+}
+
+export function isAdminApiUrl(url: string): boolean {
+  return url.startsWith(`${API_BASE}/admin/`);
+}
+
+const PUBLIC_ADMIN_PATHS = ['/admin/login', '/admin/refresh', '/admin/logout'];
+
+export function isPublicAdminUrl(url: string): boolean {
+  return PUBLIC_ADMIN_PATHS.some((path) => url.startsWith(`${API_BASE}${path}`));
 }
 
 /** Các endpoint công khai (đăng nhập/đăng ký/làm mới token, hóa đơn công khai): không gắn Bearer và không tự refresh khi lỗi 401. */

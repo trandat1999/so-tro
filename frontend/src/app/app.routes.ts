@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/auth/auth.guard';
+import { adminGuard } from './features/admin/admin.guard';
+
 
 // Mọi màn hình nạp lười (lazy) để lần mở đầu tiên trên điện thoại nhẹ và nhanh.
 export const routes: Routes = [
@@ -12,6 +14,47 @@ export const routes: Routes = [
     path: 'dang-ky',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/register.page').then((m) => m.RegisterPage),
+  },
+  {
+    path: 'quen-mat-khau',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('./features/auth/forgot-password.page').then((m) => m.ForgotPasswordPage),
+  },
+  {
+    path: 'quan-tri/dang-nhap',
+    loadComponent: () => import('./features/admin/admin-login.page').then((m) => m.AdminLoginPage),
+  },
+  {
+    path: 'quan-tri',
+    loadComponent: () => import('./features/admin/admin-shell.component').then((m) => m.AdminShellComponent),
+    canActivate: [adminGuard],
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./features/admin/admin-dashboard.page').then((m) => m.AdminDashboardPage),
+      },
+      {
+        path: 'chu-tro',
+        loadComponent: () =>
+          import('./features/admin/admin-owners.page').then((m) => m.AdminOwnersPage),
+      },
+      {
+        path: 'chu-tro/:id',
+        loadComponent: () =>
+          import('./features/admin/admin-owner.page').then((m) => m.AdminOwnerPage),
+      },
+    ],
+  },
+  {
+    path: 'dieu-khoan',
+    loadComponent: () => import('./features/legal/terms.page').then((m) => m.TermsPage),
+  },
+  {
+    path: 'chinh-sach',
+    loadComponent: () => import('./features/legal/privacy.page').then((m) => m.PrivacyPage),
   },
   {
     // Trang công khai cho khách thuê: ngoài authGuard và ngoài khung chủ trọ (không menu, không đăng nhập).

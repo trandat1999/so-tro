@@ -11,6 +11,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { applyServerErrors, validateForm } from '../../shared/form/form-errors';
 import { FormFieldComponent } from '../../shared/form/form-field.component';
 import { PHONE_ERROR_MESSAGE, PHONE_PATTERN } from '../../shared/form/validators';
+import { LegalLinksComponent } from '../legal/legal-links.component';
 import { AuthCardComponent } from './auth-card.component';
 import { safeReturnUrl } from './return-url';
 
@@ -24,8 +25,17 @@ import { safeReturnUrl } from './return-url';
     NzInputModule,
     AuthCardComponent,
     FormFieldComponent,
+    LegalLinksComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    .forgot-link {
+      display: block;
+      margin-top: 12px;
+      font-size: 16px;
+      text-align: center;
+    }
+  `,
   template: `
     <app-auth-card title="Đăng nhập">
       <form nz-form nzLayout="vertical" [formGroup]="form" (ngSubmit)="submit()">
@@ -65,7 +75,9 @@ import { safeReturnUrl } from './return-url';
         >
           Đăng nhập
         </button>
+        <a class="forgot-link" [routerLink]="forgotPath">Quên mật khẩu?</a>
       </form>
+      <app-legal-links />
       <span authSwitch>Chưa có tài khoản? <a [routerLink]="registerPath">Đăng ký</a></span>
     </app-auth-card>
   `,
@@ -77,6 +89,7 @@ export class LoginPage {
   private readonly message = inject(NzMessageService);
 
   protected readonly registerPath = APP_PATHS.register;
+  protected readonly forgotPath = APP_PATHS.forgotPassword;
   protected readonly phoneError = PHONE_ERROR_MESSAGE;
   protected readonly submitting = signal(false);
 

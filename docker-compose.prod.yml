@@ -37,6 +37,12 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Cần đặt POSTGRES_PASSWORD trong .env}
       JWT_SECRET: ${JWT_SECRET:?Cần đặt JWT_SECRET trong .env}
       CRYPTO_KEY: ${CRYPTO_KEY:?Cần đặt CRYPTO_KEY trong .env}
+      # false: không trả mã quên mật khẩu trong API. Không bật true trên server công khai.
+      PASSWORD_RESET_EXPOSE_CODE: ${PASSWORD_RESET_EXPOSE_CODE:-false}
+      # Để trống thì không tạo tài khoản quản trị. Không kế thừa mật khẩu mặc định của máy dev.
+      ADMIN_NAME: ${ADMIN_NAME:-Quản trị}
+      ADMIN_PHONE: ${ADMIN_PHONE:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       # Frontend và API cùng origin (https://${DOMAIN}) nên không cần CORS.
       # Chưa có profile "prod" và chưa có biến cấu hình CORS trong backend: không đặt SPRING_PROFILES_ACTIVE.
     depends_on:

@@ -32,11 +32,20 @@ import vn.sotro.TestcontainersConfiguration;
 @Import(TestcontainersConfiguration.class)
 // Mọi test gọi API từ cùng một địa chỉ IP (127.0.0.1) và đăng ký rất nhiều chủ trọ, nên nâng giới hạn tốc độ lên rất cao.
 // Test riêng về rate limit hạ giới hạn xuống bằng @TestPropertySource của chính nó.
+// Quên mật khẩu trong test được phép trả mã (expose-code) và khóa sau 2 lần nhập sai cho nhanh.
 @TestPropertySource(properties = {
 		"app.rate-limit.public-invoice=100000",
 		"app.rate-limit.login=100000",
 		"app.rate-limit.register=100000",
-		"app.rate-limit.refresh=100000"})
+		"app.rate-limit.refresh=100000",
+		"app.rate-limit.forgot-password=100000",
+		"app.rate-limit.reset-password=100000",
+		"app.rate-limit.admin-login=100000",
+		"app.password-reset.expose-code=true",
+		"app.password-reset.max-attempts=2",
+		"app.admin.phone=0900000001",
+		"app.admin.password=admin-mat-khau-123",
+		"app.admin.name=Quản trị"})
 public abstract class IntegrationTest {
 
 	protected static final String PASSWORD = "matkhau-manh-123";
@@ -54,7 +63,8 @@ public abstract class IntegrationTest {
 	protected TestOwner registerOwner(String name) throws Exception {
 		String phone = randomPhone();
 		JsonNode tokens = read(postJson("/api/v1/auth/register",
-				body("name", name, "phone", phone, "password", PASSWORD)).andExpect(status().isCreated()));
+				body("name", name, "phone", phone, "password", PASSWORD, "acceptPrivacy", true))
+				.andExpect(status().isCreated()));
 		String accessToken = tokens.get("accessToken").asString();
 		JsonNode me = read(mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + accessToken))
 				.andExpect(status().isOk()));

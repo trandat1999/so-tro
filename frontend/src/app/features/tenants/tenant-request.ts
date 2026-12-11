@@ -7,6 +7,8 @@ export interface TenantFormValue {
   idNumber: string;
   /** Chỉ dùng khi sửa: người dùng chủ động muốn xóa CCCD đã lưu. */
   clearIdNumber: boolean;
+  /** Chủ trọ xác nhận đã có đồng ý của khách hoặc căn cứ pháp luật. Không được tích sẵn. */
+  idNumberBasisConfirmed: boolean;
   hometown: string;
   birthYear: number | null;
   note: string;
@@ -38,6 +40,7 @@ export function buildTenantRequest(value: TenantFormValue): TenantRequest {
     fullName: value.fullName.trim(),
     phone: blankToNull(value.phone),
     idNumber: resolveIdNumber(value),
+    idNumberBasisConfirmed: value.idNumberBasisConfirmed,
     hometown: blankToNull(value.hometown),
     birthYear: value.birthYear,
     note: blankToNull(value.note),
@@ -51,6 +54,7 @@ export function tenantToFormValue(tenant?: Tenant): TenantFormValue {
     phone: tenant?.phone ?? '',
     idNumber: '',
     clearIdNumber: false,
+    idNumberBasisConfirmed: false,
     hometown: tenant?.hometown ?? '',
     birthYear: tenant?.birthYear ?? null,
     note: tenant?.note ?? '',

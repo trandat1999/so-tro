@@ -3,12 +3,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .title {
   margin: 0;
-  font-size: 20px;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--st-ink);
 }
 
 .toolbar {
@@ -56,9 +58,11 @@
 }
 
 .room-card {
-  padding: 12px;
-  background: #fff;
-  border-radius: 12px;
+  padding: 14px;
+  background: var(--st-card);
+  border: 1px solid var(--st-line);
+  border-radius: 16px;
+  box-shadow: 0 8px 18px rgba(28, 25, 23, 0.04);
 }
 
 .room-head {
@@ -179,9 +183,9 @@
   border-radius: 8px;
 
   &:focus {
-    border-color: #1677ff;
+    border-color: var(--st-primary);
     outline: none;
-    box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.2);
+    box-shadow: 0 0 0 3px rgba(14, 107, 79, 0.2);
   }
 
   &.invalid {

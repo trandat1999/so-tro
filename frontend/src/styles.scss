@@ -1,4 +1,18 @@
-/* Kiểu toàn cục. Giao diện dùng ng-zorro-antd; ưu tiên chữ to, tương phản cao cho chủ trọ lớn tuổi. */
+/* Kiểu toàn cục. Giao diện dùng ng-zorro-antd; ưu tiên chữ to, tương phản cao cho chủ trọ lớn tuổi.
+   Màu thương hiệu là xanh lá đậm (nhà, tiền); màu trạng thái phòng vẫn tách riêng để nhìn sơ đồ cho nhanh. */
+:root {
+  --st-ink: #1c1917;
+  --st-muted: #57534e;
+  --st-line: #e7e1d6;
+  --st-paper: #f3efe6;
+  --st-card: #fffcf7;
+  --st-primary: #0e6b4f;
+  --st-primary-hover: #12845f;
+  --st-primary-press: #0a5340;
+  --st-primary-soft: #e5f4ec;
+  --st-header: #0c4a38;
+}
+
 html,
 body {
   margin: 0;
@@ -7,13 +21,25 @@ body {
 }
 
 body {
-  background: #f5f7fa;
-  color: #1f1f1f;
+  background:
+    radial-gradient(1100px 420px at 50% -180px, #d7efe4 0%, transparent 58%),
+    var(--st-paper);
+  color: var(--st-ink);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  line-height: 1.45;
   -webkit-text-size-adjust: 100%;
 }
 
 a {
+  color: var(--st-primary);
   text-decoration: none;
+}
+
+h2.title {
+  margin: 0 0 14px;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--st-ink);
 }
 
 /* Ô nhập số và ô chọn trong form luôn rộng hết dòng; nhãn và chữ trong form đủ lớn để đọc. */
@@ -108,12 +134,16 @@ $control-radius: 6px;
   }
 }
 
-/* Khối nội dung dạng thẻ trắng dùng chung cho các màn hình (Cài đặt, danh sách...). */
+/* Khối nội dung dạng thẻ dùng chung cho các màn hình (Cài đặt, danh sách...). */
 .panel {
   margin-bottom: 16px;
   padding: 16px;
-  background: #fff;
-  border-radius: 12px;
+  background: var(--st-card);
+  border: 1px solid var(--st-line);
+  border-radius: 16px;
+  box-shadow:
+    0 1px 2px rgba(28, 25, 23, 0.04),
+    0 10px 24px rgba(28, 25, 23, 0.04);
 }
 
 .panel-head {
@@ -127,12 +157,14 @@ $control-radius: 6px;
 .panel-title {
   margin: 0;
   font-size: 20px;
+  font-weight: 800;
+  color: var(--st-ink);
 }
 
 .panel-empty {
   margin: 0 0 8px;
   font-size: 16px;
-  color: #595959;
+  color: var(--st-muted);
 }
 
 .center {
@@ -147,8 +179,8 @@ $control-radius: 6px;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  padding: 12px 0;
-  border-top: 1px solid #f0f0f0;
+  padding: 14px 0;
+  border-top: 1px solid var(--st-line);
 }
 
 .row-body {
@@ -158,13 +190,13 @@ $control-radius: 6px;
 
 .row-title {
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .row-line {
   margin-top: 2px;
   font-size: 16px;
-  color: #595959;
+  color: var(--st-muted);
 }
 
 .row-actions {
@@ -177,5 +209,90 @@ $control-radius: 6px;
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
+}
+
+// Đổi màu chính của ng-zorro từ xanh mặc định sang xanh lá thương hiệu.
+// Nút đỏ (nguy hiểm) giữ nguyên vì selector của nó cụ thể hơn.
+.ant-btn-primary:not(.ant-btn-dangerous) {
+  background: var(--st-primary);
+  border-color: var(--st-primary);
+  box-shadow: 0 1px 2px rgba(14, 107, 79, 0.28);
+
+  &:not(:disabled):hover {
+    background: var(--st-primary-hover);
+    border-color: var(--st-primary-hover);
+  }
+
+  &:not(:disabled):active {
+    background: var(--st-primary-press);
+    border-color: var(--st-primary-press);
+  }
+}
+
+.ant-input:focus,
+.ant-input-focused,
+.ant-input-affix-wrapper:focus,
+.ant-input-affix-wrapper-focused,
+.ant-input-number-focused,
+.ant-picker-focused,
+.ant-select-focused:not(.ant-select-disabled) .ant-select-selector {
+  border-color: var(--st-primary);
+  box-shadow: 0 0 0 2px rgba(14, 107, 79, 0.16);
+}
+
+.ant-checkbox-checked .ant-checkbox-inner {
+  background-color: var(--st-primary);
+  border-color: var(--st-primary);
+}
+
+.ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
+  color: #fff;
+  background: var(--st-primary);
+  border-color: var(--st-primary);
+
+  &::before {
+    background-color: var(--st-primary);
+  }
+
+  &:hover {
+    color: #fff;
+    background: var(--st-primary-hover);
+    border-color: var(--st-primary-hover);
+  }
+}
+
+.ant-pagination-item-active {
+  background: var(--st-primary-soft);
+  border-color: var(--st-primary);
+
+  a {
+    color: var(--st-header);
+  }
+}
+
+.ant-pagination-item-active:hover {
+  border-color: var(--st-primary-hover);
+
+  a {
+    color: var(--st-header);
+  }
+}
+
+// Header xanh đậm: nút đăng xuất và ô chọn cơ sở cần nền sáng để còn đọc được.
+.shell-header .ant-btn-default {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.38);
+
+  &:not(:disabled):hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.22);
+    border-color: #fff;
+  }
+}
+
+.shell-header .ant-select .ant-select-selector {
+  background: #fff;
+  border-color: transparent;
 }
 

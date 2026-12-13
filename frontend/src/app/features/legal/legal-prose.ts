@@ -18,7 +18,7 @@ export const LEGAL_PROSE_STYLES = `
     padding-left: 1.25em;
   }
   a {
-    color: #1565c0;
+    color: #0e6b4f;
   }
   .notice {
     margin: 0 0 12px;

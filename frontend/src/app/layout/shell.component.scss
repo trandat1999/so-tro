@@ -1,7 +1,7 @@
 :host {
   display: block;
   min-height: 100vh;
-  background: #f5f7fa;
+  background: transparent;
 }
 
 .shell-header {
@@ -11,15 +11,16 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+  background: linear-gradient(180deg, #116b50 0%, var(--st-header) 100%);
+  box-shadow: 0 8px 20px rgba(12, 74, 56, 0.22);
 }
 
 .shell-title {
   margin: 0;
   font-size: 22px;
-  color: #1677ff;
+  font-weight: 800;
+  color: #fff;
 }
 
 .shell-property {
@@ -35,7 +36,7 @@
 .shell-main {
   max-width: 960px;
   margin: 0 auto;
-  padding: 16px 12px 88px;
+  padding: 16px 12px calc(96px + env(safe-area-inset-bottom));
 }
 
 .shell-loading {
@@ -55,8 +56,12 @@
   left: 0;
   z-index: 10;
   display: flex;
-  background: #fff;
-  box-shadow: 0 -1px 4px rgba(0, 0, 0, 0.1);
+  gap: 2px;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  background: rgba(255, 252, 247, 0.96);
+  border-top: 1px solid var(--st-line);
+  box-shadow: 0 -8px 24px rgba(28, 25, 23, 0.06);
+  backdrop-filter: blur(10px);
 }
 
 .shell-nav-item {
@@ -66,17 +71,19 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 8px 0;
+  padding: 6px 0 4px;
   font-size: 16px;
-  color: #595959;
+  color: var(--st-muted);
+  border-radius: 12px;
 
   nz-icon {
     font-size: 24px;
   }
 
   &.active {
-    color: #1677ff;
-    font-weight: 600;
+    color: var(--st-header);
+    font-weight: 700;
+    background: var(--st-primary-soft);
   }
 }
 

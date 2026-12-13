@@ -146,7 +146,7 @@ function idNumberBasisValidator(control: AbstractControl): ValidationErrors | nu
       color: #434343;
     }
     .id-notice a {
-      color: #1565c0;
+      color: var(--st-primary, #0e6b4f);
     }
     .id-error {
       margin: -8px 0 16px;

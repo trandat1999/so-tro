@@ -37,12 +37,12 @@ import { AdminAuthService } from './admin-auth.service';
       padding: 0 14px;
       font-size: 16px;
       font-weight: 600;
-      color: #1677ff;
+      color: #0c4a38;
       border-radius: 8px;
     }
     a.nav.active {
       color: #fff;
-      background: #1677ff;
+      background: #0e6b4f;
     }
     .page {
       max-width: 960px;

@@ -1,7 +1,9 @@
 :host {
   display: block;
   min-height: 100vh;
-  background: #f5f7fa;
+  background:
+    radial-gradient(800px 280px at 50% -40px, #d7efe4 0%, transparent 60%),
+    var(--st-paper);
 }
 
 .page {
@@ -19,8 +21,8 @@
 
 .brand-name {
   font-size: 22px;
-  font-weight: 700;
-  color: #1565c0;
+  font-weight: 800;
+  color: var(--st-header);
 }
 
 .brand-sub {
@@ -31,8 +33,10 @@
 .card {
   margin-bottom: 12px;
   padding: 16px;
-  background: #fff;
-  border-radius: 12px;
+  background: var(--st-card);
+  border: 1px solid var(--st-line);
+  border-radius: 16px;
+  box-shadow: 0 8px 18px rgba(28, 25, 23, 0.04);
 }
 
 .card-title {

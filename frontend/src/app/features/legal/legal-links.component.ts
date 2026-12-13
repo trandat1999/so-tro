@@ -23,7 +23,7 @@ import { APP_PATHS } from '../../core/app-paths';
       font-size: 16px;
     }
     a {
-      color: #1565c0;
+      color: var(--st-primary, #0e6b4f);
       text-decoration: underline;
       text-underline-offset: 3px;
     }

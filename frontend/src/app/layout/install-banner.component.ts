@@ -30,8 +30,8 @@ import { InstallPromptService } from '../core/pwa/install-prompt.service';
     .banner {
       margin-bottom: 16px;
       padding: 12px 16px;
-      background: #e6f4ff;
-      border: 1px solid #91caff;
+      background: var(--st-primary-soft, #e5f4ec);
+      border: 1px solid #9ed4bc;
       border-radius: 12px;
     }
     .text {

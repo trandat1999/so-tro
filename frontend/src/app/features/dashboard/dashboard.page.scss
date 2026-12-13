@@ -3,12 +3,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .title {
   margin: 0;
-  font-size: 20px;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--st-ink);
 }
 
 .state {
@@ -40,21 +42,22 @@
 .count {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   gap: 2px;
   min-height: 96px;
-  padding: 8px;
-  text-align: center;
-  background: #fff;
-  border: 2px solid;
-  border-radius: 12px;
+  padding: 12px 14px;
+  text-align: left;
+  background: var(--st-card);
+  border: 1px solid;
+  border-radius: 16px;
+  box-shadow: 0 8px 18px rgba(28, 25, 23, 0.05);
 }
 
 .count-value {
-  font-size: 36px;
-  font-weight: 700;
-  line-height: 1.1;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .count-label {
@@ -87,30 +90,49 @@
   border-color: #cf1322;
 }
 
+.money {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
 .money-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 0;
+  padding: 14px 16px;
   font-size: 18px;
-  border-top: 1px solid #f0f0f0;
-  background: transparent;
-
-  &:first-child {
-    border-top: 0;
-  }
+  background: var(--st-card);
+  border: 1px solid var(--st-line);
+  border-radius: 16px;
+  box-shadow: 0 8px 18px rgba(28, 25, 23, 0.04);
 
   strong {
     font-size: 24px;
+    font-weight: 800;
   }
 
-  &.tone-green strong {
-    color: #389e0d;
+  &.tone-green {
+    background: #f3fbf6;
+    border-color: #b7eb8f;
+
+    strong {
+      color: #237804;
+    }
   }
 
-  &.tone-red strong {
-    color: #cf1322;
+  &.tone-red {
+    background: #fff6f5;
+    border-color: #ffccc7;
+
+    strong {
+      color: #cf1322;
+    }
   }
 }
 
@@ -119,9 +141,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 0;
+  padding: 14px 0;
   color: inherit;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--st-line);
 }
 
 .item-body {

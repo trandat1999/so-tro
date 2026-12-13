@@ -11,6 +11,7 @@ import { ServiceListComponent } from './services/service-list.component';
   imports: [PropertyListComponent, ServiceListComponent, ChangePasswordComponent, LegalLinksComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <h2 class="title">Cài đặt</h2>
     <app-property-list />
     <app-service-list />
     @if (auth.owner(); as owner) {

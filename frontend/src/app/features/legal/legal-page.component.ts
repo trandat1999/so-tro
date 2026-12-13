@@ -28,7 +28,7 @@ import { LEGAL_UPDATED_LABEL } from './legal-meta';
     :host {
       display: block;
       min-height: 100vh;
-      background: #f5f7fa;
+      background: #f3efe6;
     }
     .page {
       max-width: 40rem;
@@ -36,15 +36,17 @@ import { LEGAL_UPDATED_LABEL } from './legal-meta';
       padding: 16px 16px 40px;
     }
     article {
-      background: #fff;
-      border-radius: 12px;
+      background: #fffcf7;
+      border: 1px solid #e7e1d6;
+      border-radius: 16px;
       padding: 20px 16px 28px;
+      box-shadow: 0 10px 24px rgba(28, 25, 23, 0.04);
     }
     .brand {
       margin: 0;
       font-size: 18px;
       font-weight: 700;
-      color: #1565c0;
+      color: #0c4a38;
     }
     h1 {
       margin: 8px 0 4px;
@@ -63,7 +65,7 @@ import { LEGAL_UPDATED_LABEL } from './legal-meta';
       margin-top: 28px;
     }
     a {
-      color: #1565c0;
+      color: #0c4a38;
     }
     .back {
       display: block;

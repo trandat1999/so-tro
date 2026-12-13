@@ -37,7 +37,7 @@ import { AuthCardComponent } from './auth-card.component';
       white-space: normal;
     }
     .consent a {
-      color: #1565c0;
+      color: var(--st-primary, #0e6b4f);
     }
     .consent-error {
       margin: -8px 0 16px;

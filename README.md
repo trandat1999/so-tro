@@ -8,11 +8,14 @@ Xem thêm bối cảnh, phạm vi và lộ trình trong [CLAUDE.md](CLAUDE.md).
 
 ```
 so-tro/
-├── backend/          # Spring Boot 4 (Java 21, Maven)
-├── frontend/         # Angular PWA
-├── docs/             # ghi chú nghiệp vụ, quyết định thiết kế
-├── docker-compose.yml  # PostgreSQL cho môi trường dev
-└── .github/workflows/  # CI: build và test backend, frontend
+├── backend/                 # Spring Boot 4 (Java 21, Maven)
+├── frontend/                # Angular PWA
+├── deploy/                  # Nginx, backup
+├── docs/                    # ghi chú nghiệp vụ, hướng dẫn triển khai
+├── docker-compose.yml       # PostgreSQL cho môi trường dev
+├── docker-compose.ghcr.yml  # production: kéo image GHCR, đứng sau proxy
+├── docker-compose.prod.yml  # production: tự build trên VPS, TLS riêng
+└── .github/workflows/       # CI, và đẩy image lên GHCR khi vào main
 ```
 
 ## Yêu cầu
@@ -67,3 +70,7 @@ cd frontend && npm run build
 ```
 
 Bản build PWA nằm trong `frontend/dist/frontend/browser`. Service worker chỉ bật ở bản production.
+
+## Triển khai
+
+Máy chủ LAN kéo image từ GHCR (`ghcr.io/trandat1999/so-tro-backend` và `so-tro-web`), Nginx chỉ mở `127.0.0.1:8081`. Các bước GitHub, PAT, `.env` và Watchtower nằm trong [docs/deploy.md](docs/deploy.md).

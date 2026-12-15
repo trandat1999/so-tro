@@ -1,251 +1,363 @@
-# Hướng dẫn triển khai và vận hành Sổ Trọ (production)
+# Hướng dẫn triển khai và vận hành Sổ Trọ
 
-Tài liệu cho một VPS nhỏ chạy Docker Compose. Các bước đánh dấu **[CẦN VPS/TÊN MIỀN]** chỉ làm được khi bạn đã có VPS và tên miền thật.
+Máy chủ đích hiện tại là một laptop **Ubuntu Server 26.04 x86_64** trong LAN công ty, IP **192.168.1.138**, không có IP công cộng, đã cài Docker. Cùng máy đang chạy **DaysLeft**. DaysLeft đã có **một** Watchtower cho cả server (chế độ label-enable, mount `~/.docker/config.json` để kéo image riêng trên GHCR). Sổ Trọ không chạy Watchtower thứ hai.
 
-## 1. Kiến trúc
+Sau này mở ra ngoài bằng **Cloudflare Tunnel** hoặc một site của **Caddy** dùng chung, trỏ về `127.0.0.1:8081`.
+
+Có hai file Compose. Chỉ chạy một file trên một máy.
+
+| | `docker-compose.ghcr.yml` | `docker-compose.prod.yml` |
+|---|---|---|
+| Dùng khi | Máy LAN này (cách đang dùng) | VPS có IP công cộng, tự build, tự giữ TLS |
+| Image | Kéo `ghcr.io/trandat1999/...` | `build:` ngay trên máy |
+| Cổng web | `127.0.0.1:8081` → HTTP | 80 và 443, HTTPS Let's Encrypt |
+| Watchtower | Chỉ gắn label. Profile `watchtower` tắt | Không gắn label |
+| Env mẫu | `.env.ghcr.example` | `.env.example` |
+
+Cả hai dùng project name `sotro-prod` và volume `sotro-db-data`. Chuyển từ file này sang file kia thì dữ liệu Postgres còn. `down -v` của production không đụng volume dev của `docker-compose.yml`.
 
 ```
-Internet ──80/443──> web (Nginx) ──/api/──> backend (Spring Boot :8080) ──> db (Postgres 17)
-                      │  └ file tĩnh Angular PWA (nằm trong image web)
-                      └ certbot (profile tls, chạy tay)       backup (02:30 hằng ngày) ──> ./backups ──> offsite (rclone, tùy chọn)
+Caddy hoặc cloudflared (trên máy chủ, sau này)
+        │  http://127.0.0.1:8081
+        ▼
+web (Nginx HTTP, tin X-Forwarded-*) ── /api/ ──► backend :8080 ──► db (Postgres 17, không công bố cổng)
+        │                                              ▲
+        └── file tĩnh Angular                          └── backup 02:30 → ./backups → offsite (rclone, tùy chọn)
+
+Watchtower của DaysLeft thấy label trên backend và web rồi kéo bản :latest mới. Sổ Trọ không bật Watchtower của mình.
 ```
 
-- **Một container `web` duy nhất** vừa phục vụ file tĩnh Angular (image build từ `frontend/Dockerfile`) vừa làm reverse proxy `/api/` sang backend. Cùng origin nên không cần CORS.
-- Chỉ `web` công bố cổng 80/443. `db` và `backend` chỉ truy cập được trong mạng nội bộ Docker.
-- Nginx chặn từ bên ngoài các đường `/actuator`, `/v3/api-docs`, `/swagger-ui` (trả 404).
-- Rate limit ở Nginx: `/api/v1/auth/` 10 yêu cầu/phút/IP (burst 5), `/api/v1/public/` 60 yêu cầu/phút/IP (burst 20), vượt thì trả 429. Đây là lớp phụ, backend vẫn có rate limit riêng.
-- File liên quan: `docker-compose.prod.yml`, `.env.example`, `backend/Dockerfile`, `frontend/Dockerfile`, `deploy/nginx/*`, `deploy/backup/*`.
-- Compose production dùng project name riêng `sotro-prod` nên **không đụng** tới volume của `docker-compose.yml` dùng cho dev.
+- Nginx chặn từ bên ngoài `/actuator`, `/v3/api-docs`, `/swagger-ui` (404).
+- Rate limit Nginx: `/api/v1/auth/` 10 yêu cầu/phút/IP (burst 5), `/api/v1/public/` 60 yêu cầu/phút/IP (burst 20). Backend vẫn có rate limit riêng.
+- Trên đường GHCR, IP khách lấy từ `X-Forwarded-For` của proxy (chỉ tin dải nội bộ). `X-Forwarded-Proto` chỉ nhận `http` hoặc `https`.
 
-## 2. Chuẩn bị **[CẦN VPS/TÊN MIỀN]**
+## 1. Image
 
-1. VPS Linux (Ubuntu 22.04/24.04), tối thiểu **1 vCPU, 2 GB RAM, 20 GB ổ đĩa** (backend Java dùng khoảng 400-600 MB; build image cần thêm RAM, nên bật swap 2 GB nếu chỉ có 2 GB).
-2. Cài Docker Engine + plugin Compose v2: <https://docs.docker.com/engine/install/ubuntu/>. Kiểm tra: `docker compose version`.
-3. Tường lửa chỉ mở **22 (SSH), 80, 443**:
-   ```sh
-   sudo ufw allow 22/tcp && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw enable
-   ```
-   Lưu ý: cổng do Docker công bố có thể bỏ qua UFW. Vì vậy chỉ `web` được phép công bố cổng (đã đúng trong compose), không thêm `ports:` cho `db`/`backend`.
-4. DNS: tạo bản ghi **A** `so-tro.example.com` → IP VPS (thay bằng tên miền thật). Đợi DNS lan truyền (`dig +short so-tro.example.com`).
-5. Cần: **email** cho Let's Encrypt, và **nơi lưu backup ngoài VPS** (xem mục 7).
+Workflow [Publish images](../.github/workflows/publish-images.yml) chạy khi **push lên `main`** và khi **workflow_dispatch**. Job đầu gọi lại [CI](../.github/workflows/ci.yml) (build và test backend, frontend). Test đỏ thì không build image. CI trên pull request vẫn là workflow `CI`; trên `main` test nằm trong workflow Publish images để khỏi chạy hai lần.
 
-## 3. Triển khai lần đầu **[CẦN VPS/TÊN MIỀN]**
+Hai image, đa kiến trúc `linux/amd64` + `linux/arm64` (máy này dùng amd64):
+
+| Image | Việc |
+|---|---|
+| `ghcr.io/trandat1999/so-tro-backend` | Spring Boot, cổng 8080 trong mạng Docker |
+| `ghcr.io/trandat1999/so-tro-web` | Nginx + file tĩnh Angular |
+
+Tag:
+
+- `latest` — bản mới nhất trên `main`. Chỉ được gắn **sau khi cả hai** image cùng SHA đã push xong. Watchtower theo dõi tag này.
+- SHA ngắn 7 ký tự, ví dụ `90d3ea6` — gắn với đúng commit, không đổi. Dùng để ghim hoặc rollback.
+
+Maven và `npm` chạy trên kiến trúc của máy build (`--platform=$BUILDPLATFORM`) vì jar và file tĩnh không phụ thuộc CPU. Image chạy vẫn là JRE/Nginx đúng amd64 hoặc arm64.
+
+Gói package trên GHCR phải để **private**. Repo `trandat1999/so-tro` đang public. Package do Actions tạo bằng `GITHUB_TOKEN` **kế thừa quyền nhìn thấy của repo**, nên lần đầu có thể là **public**. Phải vào trang package và chuyển sang private (mục 2).
+
+## 2. Việc làm trên GitHub (một lần)
+
+1. **Quyền workflow.** Vào repo → Settings → Actions → General → Workflow permissions → chọn **Read and write permissions** → Save.
+   File workflow chỉ xin `contents: read`, `packages: write` và `actions: write` (cache). Nếu mục này đang là "Read repository contents and packages permissions" thì `packages: write` trong YAML bị hạ xuống read và bước push GHCR trả 403.
+2. Merge vào `main` (hoặc bấm Run workflow của "Publish images"). Đợi job xanh.
+3. Mở hai package (đổi tên nếu workflow chạy từ tài khoản khác; máy này dùng `trandat1999`):
+   - <https://github.com/users/trandat1999/packages/container/so-tro-backend/settings>
+   - <https://github.com/users/trandat1999/packages/container/so-tro-web/settings>
+4. **Change visibility → Private.** Kiểm tra lại sau mỗi lần tạo package mới. Package public thì ai cũng `docker pull` được.
+5. Vẫn ở trang settings: phần Actions access phải có repo `trandat1999/so-tro` quyền **Write**. Push bằng `GITHUB_TOKEN` từ repo đã liên kết thì thường được gắn sẵn. Nếu lần push sau khi chuyển private bị 403, thêm repo đó với quyền write.
+6. Package settings không được để "Inherit access from source repository" theo kiểu public. Private + repo được quyền write là đủ để Actions tiếp tục push và để PAT ở mục 3 pull.
+
+Không commit PAT, `.env`, hay `rclone.conf`.
+
+## 3. Đăng nhập GHCR trên máy chủ
+
+Classic PAT của tài khoản có quyền đọc package (chính chủ `trandat1999` là đủ):
+
+- Scope bắt buộc: **`read:packages`**.
+- Repo này public. Nếu sau này package gắn với repo **private**, PAT classic còn cần scope **`repo`**, nếu không `docker pull` bị denied.
+
+Tạo token tại GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic). Không dùng fine-grained token: GHCR hiện nhận PAT classic.
+
+Đăng nhập **đúng user Linux mà Watchtower của DaysLeft đang mount `~/.docker/config.json`**. Một lần `docker login` dùng chung cho DaysLeft và Sổ Trọ. Watchtower đọc file đó để kéo image private; không có file này thì nó thấy tag mới nhưng pull lỗi, container giữ bản cũ.
 
 ```sh
-git clone <địa-chỉ-repo> so-tro && cd so-tro
-cp .env.example .env
-nano .env          # sửa DOMAIN, LETSENCRYPT_EMAIL và mọi giá trị change-me
+# Dán token khi được hỏi, hoặc dùng stdin để khỏi nằm trong history.
+docker login ghcr.io -u trandat1999
+# hoặc:
+printf '%s' 'ghp_xxx' | docker login ghcr.io -u trandat1999 --password-stdin
 ```
 
-Tạo bí mật (chạy từng lệnh, dán kết quả vào `.env`):
+Kiểm tra: `docker pull ghcr.io/trandat1999/so-tro-web:latest` (sau khi workflow đã push và package đã private; nếu pull bị denied thì xem lại PAT và visibility).
+
+## 4. Chuẩn bị `.env`
+
+Trên máy chủ không cần JDK hay Node. Cần git để lấy Compose, cấu hình Nginx và script backup. Image lấy từ GHCR.
+
+```sh
+git clone https://github.com/trandat1999/so-tro.git ~/so-tro
+cd ~/so-tro
+cp .env.ghcr.example .env
+chmod 600 .env
+```
+
+Tạo bí mật, dán vào `.env` (mỗi lệnh một lần):
 
 ```sh
 openssl rand -base64 24   # POSTGRES_PASSWORD
-openssl rand -base64 48   # JWT_SECRET
-openssl rand -base64 48   # CRYPTO_KEY
+openssl rand -base64 48   # JWT_SECRET   (ít nhất 32 byte)
+openssl rand -base64 48   # CRYPTO_KEY   (ít nhất 32 ký tự)
 ```
 
-> **CẢNH BÁO `CRYPTO_KEY`:** mất hoặc đổi khóa này thì mọi số CCCD đã lưu sẽ không đọc lại được, kể cả khi khôi phục backup. Cất một bản sao trong trình quản lý mật khẩu, tách khỏi backup database. Không bao giờ commit `.env`.
+Sửa thêm:
 
-Hạn chế quyền: `chmod 600 .env`.
+- `ADMIN_PHONE` và `ADMIN_PASSWORD` (8–72 ký tự): tạo tài khoản quản trị lần đầu, đăng nhập tại `/quan-tri/dang-nhap`. Để trống cả hai thì không có trang quản trị. Tài khoản đã có thì khởi động lại không đổi mật khẩu.
+- `PASSWORD_RESET_EXPOSE_CODE=false`. Giữ nguyên. `true` thì API trả mã quên mật khẩu: ai biết số điện thoại cũng đặt lại được mật khẩu. Chưa có SMS thì người vận hành đặt lại trong trang quản trị.
+- `BACKEND_IMAGE` và `WEB_IMAGE` để tag `latest` cho lần đầu.
+- `WEB_HTTP_PORT=127.0.0.1:8081`. Nếu 8081 đã bị chiếm, đổi cổng nhưng **giữ `127.0.0.1:`**. Chỉ ghi `8081` sẽ mở cổng ra cả LAN.
 
-Để các lệnh `docker compose` ngắn gọn, thêm vào đầu `.env` (hoặc export trong shell):
+> **CẢNH BÁO `CRYPTO_KEY`:** mất hoặc đổi khóa thì mọi số CCCD đã lưu không đọc lại được, kể cả khi khôi phục backup. Cất một bản sao trong trình quản lý mật khẩu, tách khỏi `.env` trên máy và tách khỏi bản sao lưu database. Không gửi khóa qua chat.
+
+`.env` chỉ nằm trên máy chủ, quyền `600`.
+
+## 5. Chạy lần đầu
 
 ```sh
-COMPOSE_FILE=docker-compose.prod.yml
+cd ~/so-tro
+docker compose -f docker-compose.ghcr.yml pull
+docker compose -f docker-compose.ghcr.yml up -d
+docker compose -f docker-compose.ghcr.yml ps
+docker compose -f docker-compose.ghcr.yml logs --tail 80 backend
 ```
 
-Phần dưới viết đầy đủ `-f docker-compose.prod.yml` cho rõ ràng.
+`ps`: `db` và `backend` phải `(healthy)`, `web` healthy, `backup` đang chạy. Không có container watchtower của Sổ Trọ.
 
-### 3.1. Cấp chứng chỉ HTTPS (HTTP-01 qua webroot)
-
-Nginx bản HTTPS cần chứng chỉ trước khi khởi động, nên làm theo thứ tự: chạy tạm bản HTTP, xin chứng chỉ, rồi chuyển sang bản HTTPS.
+Từ chính máy chủ:
 
 ```sh
-# Bước 1: chạy web bản HTTP thuần (nginx.local.conf) để trả thử thách ACME ở cổng 80
+curl -fsS -o /dev/null -w "trang chủ %{http_code}\n" http://127.0.0.1:8081/
+curl -s -o /dev/null -w "api %{http_code}\n" http://127.0.0.1:8081/api/v1/auth/me
+# kỳ vọng: trang chủ 200, api 401 (proxy tới backend, chưa đăng nhập)
+
+docker compose -f docker-compose.ghcr.yml exec backend \
+  wget -qO- http://localhost:8080/actuator/health
+# kỳ vọng: {"status":"UP"}
+# Từ máy khác trong LAN, curl 127.0.0.1:8081 sẽ không tới. Đó là đúng: cổng chỉ mở trên loopback.
+```
+
+`/actuator/health` qua Nginx trả 404. Health công khai của proxy sau này là trang chủ `http://127.0.0.1:8081/`.
+
+Flyway chạy migration lúc backend khởi động. Backend khoảng 768 MB trần nhớ (`mem_limit`); JVM lấy heap tối đa khoảng 75% (khoảng 576 MB). Log xoay 5 file × 10 MB mỗi service.
+
+## 6. Tự cập nhật
+
+Watchtower **của DaysLeft** (đã chạy trên máy) quét container có label `com.centurylinklabs.watchtower.enable=true`. Sổ Trọ gắn label đó cho **backend** và **web**. `db`, `backup`, `offsite` không có label nên không bị kéo image mới.
+
+Khi workflow trên `main` gắn lại tag `latest`, Watchtower pull bản mới và tạo lại hai container đó. Chúng giữ nguyên env, mạng và volume do Compose đã khai báo. Postgres không tự nâng.
+
+Việc cần khớp với Watchtower đang có:
+
+- Chỉ **một** Watchtower trên máy. Profile `watchtower` của Sổ Trọ **để tắt**. Hai Watchtower không scope sẽ cùng sửa một container.
+- Watchtower đó **không** đặt `WATCHTOWER_SCOPE`. Container Sổ Trọ cũng không đặt scope. Nếu DaysLeft đặt scope thì nó bỏ qua container không cùng scope: hoặc bỏ scope, hoặc cả hai app cùng một scope và cùng label `com.centurylinklabs.watchtower.scope`.
+- Watchtower phải là chế độ label-enable (DaysLeft đã vậy). Tắt label-enable thì nó còn cập nhật luôn Postgres.
+- `docker login` ở mục 3 là của đúng user mà Watchtower mount config. Token hết hạn thì pull private thất bại; container chạy tiếp bản cũ, xem log Watchtower của DaysLeft.
+
+`git pull` trên máy chủ **không** cần cho mỗi bản ứng dụng. Chỉ pull khi đổi Compose, Nginx (`deploy/nginx`) hoặc script backup, rồi:
+
+```sh
+cd ~/so-tro
+git pull
+docker compose -f docker-compose.ghcr.yml up -d
+```
+
+Profile `watchtower` của file này chỉ dành cho máy **không** chạy DaysLeft (Sổ Trọ một mình). Lúc đó mới:
+
+```sh
+docker compose -f docker-compose.ghcr.yml --profile watchtower up -d
+```
+
+Nó dùng `containrrr/watchtower:1.7.1`, `WATCHTOWER_LABEL_ENABLE=true`, `WATCHTOWER_CLEANUP=true` (xóa image cũ trên đĩa sau khi cập nhật), chu kỳ mặc định 300 giây, **không** có `WATCHTOWER_SCOPE`, và đọc `${HOME}/.docker/config.json`. File này phải đã tồn tại (do `docker login` tạo). Nếu chưa có mà vẫn mount, Docker tạo nhầm một thư mục tên `config.json` và Watchtower không đăng nhập được.
+
+## 7. Ghim phiên bản và rollback
+
+Tag SHA không đổi sau khi đã push. Watchtower chỉ kéo khi digest của **tag mà container đang dùng** đổi. Container đang trỏ `:latest` sẽ đi theo bản mới. Container đang trỏ `:90d3ea6` đứng yên.
+
+Xem SHA trên GitHub Actions (bước "Tag SHA ngắn" hoặc 7 ký tự đầu của commit `main`). Rollback cả hai image về cùng một SHA đã biết là chạy tốt:
+
+```sh
+cd ~/so-tro
+# sửa .env, ví dụ:
+# BACKEND_IMAGE=ghcr.io/trandat1999/so-tro-backend:90d3ea6
+# WEB_IMAGE=ghcr.io/trandat1999/so-tro-web:90d3ea6
+docker compose -f docker-compose.ghcr.yml pull
+docker compose -f docker-compose.ghcr.yml up -d
+```
+
+Watchtower không kéo hai container này về `latest` nữa vì tag SHA không bị ghi đè. Muốn nhận bản mới trở lại thì sửa `.env` về `:latest` rồi `pull` và `up -d`.
+
+`WATCHTOWER_CLEANUP` có thể đã xóa image cũ trên đĩa. Rollback vẫn được: `pull` lấy lại từ GHCR theo tag SHA. Nên rollback trước khi migration của bản mới đã chạy và không tương thích ngược; Flyway không tự đi lùi. Backup trước khi để `latest` áp migration (mục 8).
+
+## 8. Sao lưu và khôi phục
+
+Service `backup` (image `postgres:17-alpine`) chạy `deploy/backup/backup.sh` **mỗi ngày 02:30 giờ Việt Nam**, ghi `./backups/sotro-<UTC>.dump` (`pg_dump -Fc`, đã nén), kiểm tra file đọc được, xóa bản cũ hơn `BACKUP_RETENTION_DAYS` (14 ngày). Không cần cron của máy. `BACKUP_RUN_ON_START=true` thì có thêm một bản lúc container lên.
+
+```sh
+docker compose -f docker-compose.ghcr.yml exec backup sh /scripts/backup.sh
+ls -lh backups/
+```
+
+Bản chỉ nằm trên laptop thì đĩa hỏng là mất. Bật đẩy ra ngoài.
+
+### 8.1. Offsite (rclone)
+
+Profile `offsite`, tắt mặc định. Remote có thể là Google Drive, Cloudflare R2, Backblaze B2, S3.
+
+1. Tạo `deploy/rclone/rclone.conf` (nằm trong `.gitignore`):
+   ```sh
+   docker run --rm -it -v "$PWD/deploy/rclone:/config/rclone" rclone/rclone config
+   ```
+   Đặt tên remote, ví dụ `offsite`.
+2. Trong `.env`: `OFFSITE_RCLONE_REMOTE=offsite:sotro-backups`
+3. Khởi động: `docker compose -f docker-compose.ghcr.yml --profile offsite up -d`
+   Không thêm `watchtower` vào profile này trên máy đang có DaysLeft.
+4. Thử ngay:
+   ```sh
+   docker compose -f docker-compose.ghcr.yml --profile offsite run --rm \
+     -e OFFSITE_RUN_ON_START=true offsite
+   ```
+
+Service `offsite` chạy lúc **03:00 giờ Việt Nam**, `rclone copy` các file `sotro-*.dump` và xóa bản trên remote cũ hơn `OFFSITE_RETENTION_DAYS` (30 ngày). Nên dùng remote kiểu `crypt` của rclone: backup có dữ liệu cá nhân (CCCD đã mã hóa bằng `CRYPTO_KEY`, tên và số điện thoại thì không).
+
+### 8.2. Diễn tập khôi phục
+
+Vào database thử `sotro_restore` (không đụng database đang chạy):
+
+```sh
+docker compose -f docker-compose.ghcr.yml exec backup \
+  sh /scripts/restore.sh /backups/sotro-20261127T193000Z.dump
+docker compose -f docker-compose.ghcr.yml exec db \
+  psql -U sotro -d sotro_restore -c "select count(*) from owner"
+docker compose -f docker-compose.ghcr.yml exec db \
+  psql -U sotro -d postgres -c "DROP DATABASE sotro_restore"
+```
+
+Khôi phục đè database đang dùng (script từ chối nếu thiếu `--yes`). Dùng **cùng `CRYPTO_KEY`** với lúc backup:
+
+```sh
+docker compose -f docker-compose.ghcr.yml stop backend web
+docker compose -f docker-compose.ghcr.yml exec backup \
+  sh /scripts/restore.sh --target-db sotro --yes /backups/<file>.dump
+docker compose -f docker-compose.ghcr.yml start backend web
+```
+
+## 9. Mở ra ngoài sau này
+
+Ứng dụng không tự xin chứng chỉ và không nghe 443. Proxy trên máy chủ nói HTTP với `127.0.0.1:8081` và tự lo TLS với bên ngoài. Nginx của Sổ Trọ đọc `X-Forwarded-Proto` và `X-Forwarded-For` do proxy đó gửi.
+
+### Cloudflare Tunnel
+
+`cloudflared` chạy trên 192.168.1.138 (systemd hoặc Docker riêng, không thêm vào Compose của Sổ Trọ). Ví dụ `config.yml`:
+
+```yaml
+ingress:
+  - hostname: so-tro.example.com
+    service: http://127.0.0.1:8081
+  - service: http_status:404
+```
+
+Tunnel ra internet không cần mở port trên router. Hostname trỏ theo bản ghi Cloudflare của tunnel.
+
+### Caddy dùng chung
+
+Một site trong Caddyfile của máy (Caddy đã chạy cho dịch vụ khác thì thêm block, không tạo Caddy thứ hai):
+
+```caddy
+so-tro.example.com {
+    reverse_proxy 127.0.0.1:8081
+}
+```
+
+Caddy gửi `X-Forwarded-For` và `X-Forwarded-Proto`. HSTS đặt ở Caddy nếu cần, không đặt trong `nginx.behind-proxy.conf`.
+
+Đổi cổng trong `.env` (`WEB_HTTP_PORT`) thì sửa cùng một số trong tunnel hoặc Caddy.
+
+## 10. Bí mật
+
+- Đổi `JWT_SECRET`: mọi người đăng xuất. Sửa `.env` rồi `up -d`.
+- **Không đổi `CRYPTO_KEY`** nếu chưa có kế hoạch giải mã lại. Đổi là mất CCCD đã lưu.
+- Đổi `POSTGRES_PASSWORD` sau khi database đã tạo: đổi trong Postgres trước, rồi mới sửa `.env`:
+  ```sh
+  docker compose -f docker-compose.ghcr.yml exec db \
+    psql -U sotro -c "ALTER USER sotro PASSWORD '...'"
+  ```
+- Không in `.env`, token hay số CCCD vào log hoặc issue.
+
+## 11. Sự cố
+
+| Hiện tượng | Kiểm tra |
+|---|---|
+| `pull` access denied | PAT `read:packages`, `docker login` đúng user, package đã private và tài khoản được đọc. Repo private thì PAT cần thêm scope `repo` |
+| Workflow push 403 | Mục 2: Workflow permissions = Read and write; package settings vẫn cho repo write sau khi chuyển private |
+| Package ai cũng pull được | Visibility vẫn public. Vào settings của từng package, chuyển Private |
+| `web` restart, log Nginx báo biến rỗng | `NGINX_CONF` phải là `nginx.behind-proxy.conf`. File HTTPS cần chứng chỉ, Compose GHCR không mount certbot |
+| Backend restart | `logs backend`: sai `POSTGRES_PASSWORD` (volume đã tạo với mật khẩu cũ), hoặc `JWT_SECRET` / `CRYPTO_KEY` ngắn hơn 32 ký tự |
+| Backend bị OOM | `mem_limit` 768m. Tăng `mem_limit` trong `docker-compose.ghcr.yml` (JVM tự theo trần, không cần `-Xmx`). `memswap_limit` lỗi trên daemon không có swap accounting thì xóa dòng đó |
+| 502 | Backend chưa xong (đợi health, khoảng một phút) |
+| 429 khi đăng nhập | Nginx 10 yêu cầu/phút/IP. Mọi người ra cùng một IP proxy thì chia hạn mức |
+| Trang trắng, console báo CSP | Hash script inline trong `nginx.behind-proxy.conf`, `nginx.prod.conf` và `nginx.local.conf` đã cũ. Lấy `sha256-...` trong console, sửa ba file, `up -d web`. Bản GHCR chỉ nhận file Nginx mới sau `git pull` vì file được mount từ máy, không nằm trong image |
+| Watchtower không đổi bản | Container không còn tag `latest` (đang ghim SHA), hoặc Watchtower có `WATCHTOWER_SCOPE` khác, hoặc `docker login` hết hạn. Không bật Watchtower thứ hai để "sửa" |
+| Ổ đầy | `docker system df`, `docker image prune -f`, thư mục `./backups` |
+
+## 12. Danh sách kiểm tra
+
+- [ ] Workflow permissions của repo là Read and write; lần Publish images trên `main` xanh
+- [ ] `so-tro-backend` và `so-tro-web` trên GHCR đang **Private**, repo vẫn có quyền Actions write
+- [ ] PAT classic `read:packages` đã `docker login ghcr.io` bằng đúng user của Watchtower DaysLeft
+- [ ] `.env` quyền 600, không có trong git; `CRYPTO_KEY` có bản sao ở nơi khác
+- [ ] `JWT_SECRET` và `CRYPTO_KEY` dài ≥ 32 ký tự; `PASSWORD_RESET_EXPOSE_CODE=false`
+- [ ] `docker compose ps` không có Watchtower của Sổ Trọ; chỉ `web` có cổng, và cổng là `127.0.0.1:8081`
+- [ ] `curl http://127.0.0.1:8081/` trả 200; `/api/v1/auth/me` trả 401; `/actuator/health` qua Nginx trả 404
+- [ ] DaysLeft giữ một Watchtower, không đặt `WATCHTOWER_SCOPE` (hoặc hai app cùng scope)
+- [ ] Backup hằng ngày đã có file trong `./backups`; offsite đã thử nếu có remote
+- [ ] Đã diễn tập khôi phục vào `sotro_restore`
+
+## 13. Phụ lục: tự build trên VPS (`docker-compose.prod.yml`)
+
+Dùng khi máy **có IP công cộng**, tự build image, tự xin chứng chỉ Let's Encrypt. Không dùng file này trên laptop 192.168.1.138 (máy đó không build, không mở 443, không chạy certbot).
+
+Env: `cp .env.example .env`, điền `DOMAIN`, `LETSENCRYPT_EMAIL`, và các bí mật cùng quy tắc mục 4 và 10. `chmod 600 .env`.
+
+Tối thiểu 1 vCPU, 2 GB RAM, 20 GB đĩa. Build trên máy 2 GB thì nên có swap khoảng 2 GB. Tường lửa: 22, 80, 443. Cổng Docker công bố có thể đi vòng UFW, nên chỉ `web` có `ports:`.
+
+```sh
+# 1. HTTP tạm để ACME
 mkdir -p deploy/certbot/conf deploy/certbot/www
-NGINX_CONF=./deploy/nginx/nginx.local.conf docker compose -f docker-compose.prod.yml up -d --build web
+NGINX_CONF=./deploy/nginx/nginx.local.conf \
+  docker compose -f docker-compose.prod.yml up -d --build web
 
-# Bước 2: xin chứng chỉ (thay domain và email, hoặc dùng biến trong .env)
+# 2. Xin chứng chỉ
 set -a; . ./.env; set +a
 docker compose -f docker-compose.prod.yml --profile tls run --rm certbot certonly \
   --webroot -w /var/www/certbot -d "$DOMAIN" \
   --email "$LETSENCRYPT_EMAIL" --agree-tos --no-eff-email
 
-# Bước 3: chạy lại web với cấu hình HTTPS (mặc định), cả stack
+# 3. Cả stack, Nginx HTTPS (mặc định của file này)
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-Nếu bước 2 lỗi: kiểm tra DNS đã trỏ đúng IP, cổng 80 đã mở, bước 1 đã chạy. Khi thử nhiều lần nên thêm `--staging` để khỏi dính giới hạn của Let's Encrypt.
+Gia hạn (sửa đường dẫn):
 
-Kiểm tra: mở `https://so-tro.example.com`, `http://...` phải chuyển sang HTTPS.
-
-### 3.2. Gia hạn chứng chỉ
-
-Chứng chỉ hết hạn sau 90 ngày. Gia hạn bằng cron (chạy 2 lần/ngày là đủ, lệnh chỉ thực sự gia hạn khi còn dưới 30 ngày):
-
-```sh
-crontab -e
-# thêm dòng (sửa đường dẫn /home/ubuntu/so-tro cho đúng):
+```cron
 17 3,15 * * * cd /home/ubuntu/so-tro && docker compose -f docker-compose.prod.yml --profile tls run --rm certbot renew --webroot -w /var/www/certbot --quiet && docker compose -f docker-compose.prod.yml exec -T web nginx -s reload
 ```
 
-Thử khô: `docker compose -f docker-compose.prod.yml --profile tls run --rm certbot renew --dry-run`.
+Cập nhật: `git pull` rồi `docker compose -f docker-compose.prod.yml up -d --build`. Backup và khôi phục giống mục 8, đổi `-f docker-compose.ghcr.yml` thành `-f docker-compose.prod.yml`.
 
-## 4. Cập nhật ứng dụng
-
-```sh
-cd ~/so-tro
-git pull
-docker compose -f docker-compose.prod.yml up -d --build      # build lại backend/web, giữ nguyên db
-docker compose -f docker-compose.prod.yml ps                  # backend phải "healthy"
-docker compose -f docker-compose.prod.yml logs --tail 50 backend
-docker image prune -f                                         # dọn image cũ
-```
-
-Flyway tự chạy migration khi backend khởi động. **Hãy backup trước khi cập nhật bản có migration mới** (mục 7). Frontend là PWA: người dùng nhận bản mới sau khi mở lại app (service worker tự cập nhật).
-
-## 5. Kiểm tra sức khỏe, log
-
-`/actuator/health` **không** mở ra internet (Nginx trả 404). Kiểm tra từ bên trong mạng Docker:
+Chạy thử HTTP trên máy dev, không cần tên miền:
 
 ```sh
-docker compose -f docker-compose.prod.yml exec backend wget -qO- http://localhost:8080/actuator/health
-# kỳ vọng: {"status":"UP"}
-docker compose -f docker-compose.prod.yml ps        # cột STATUS có (healthy)
-```
-
-> Yêu cầu backend đã bật Actuator và cho phép `/actuator/health` không cần đăng nhập. Nếu chưa, healthcheck của image sẽ báo `unhealthy` (ứng dụng vẫn chạy được).
-
-Log (mỗi service tự xoay vòng tối đa 5 file x 10 MB):
-
-```sh
-docker compose -f docker-compose.prod.yml logs -f backend
-docker compose -f docker-compose.prod.yml logs -f web      # access log + lỗi Nginx
-docker compose -f docker-compose.prod.yml logs --tail 100 backup
-```
-
-Giám sát: **chưa có công cụ theo dõi lỗi bên ngoài** (Sentry...). Hiện chỉ xem log và health thủ công; nên dùng thêm một dịch vụ ping miễn phí (UptimeRobot, Better Stack) vào trang chủ `https://DOMAIN` để báo khi sập. Đã ghi vào backlog.
-
-## 6. Quản lý bí mật
-
-- `.env` chỉ nằm trên VPS, quyền `600`, không commit, không gửi qua chat.
-- Đổi `JWT_SECRET`: mọi người dùng bị đăng xuất, chấp nhận được. Sửa `.env` rồi `up -d`.
-- `PASSWORD_RESET_EXPOSE_CODE` phải là `false` trên server. Bật `true` thì API trả mã quên mật khẩu cho người gọi: ai biết số điện thoại cũng đặt lại được mật khẩu. Khi chưa có SMS, chủ trọ quên mật khẩu thì người vận hành đặt lại trong trang quản trị (`/quan-tri`), mục chi tiết chủ trọ.
-- `ADMIN_PHONE` và `ADMIN_PASSWORD` (8–72 ký tự) tạo tài khoản quản trị lần đầu. Docker production truyền chuỗi rỗng nếu biến không có trong `.env`, nên không dùng mật khẩu mặc định của máy dev. Tài khoản đã có thì khởi động lại không đổi mật khẩu. Đăng nhập tại `https://DOMAIN/quan-tri/dang-nhap`.
-- **Không đổi `CRYPTO_KEY`** trừ khi đã có kế hoạch giải mã lại dữ liệu cũ (đổi là mất CCCD đã lưu).
-- Đổi `POSTGRES_PASSWORD` sau khi database đã tạo: phải đổi trong Postgres trước (`docker compose -f docker-compose.prod.yml exec db psql -U sotro -c "ALTER USER sotro PASSWORD '...'"`), rồi mới sửa `.env` và `up -d`.
-- Không in/dán nội dung `.env`, token hay số CCCD vào log hoặc issue.
-
-## 7. Sao lưu và khôi phục
-
-### 7.1. Backup tự động
-
-Service `backup` (image `postgres:17-alpine`) chạy `deploy/backup/backup.sh` **mỗi ngày 02:30 giờ Việt Nam**, ghi file `./backups/sotro-<UTC>.dump` (định dạng `pg_dump -Fc`, đã nén sẵn), kiểm tra file đọc được, và xóa bản cũ hơn `BACKUP_RETENTION_DAYS` (mặc định 14 ngày). Vòng lặp backup khởi động cùng `docker compose up -d`, không cần cron của máy chủ. Muốn có một bản ngay lúc khởi động, đặt `BACKUP_RUN_ON_START=true` trong `.env`.
-
-Chạy backup thủ công:
-
-```sh
-docker compose -f docker-compose.prod.yml exec backup sh /scripts/backup.sh
-ls -lh backups/
-```
-
-> Backup chỉ nằm cùng VPS thì chưa an toàn: VPS hỏng là mất cả hai. **Phải bật đẩy ra ngoài (mục 7.2).**
-
-### 7.2. Đẩy backup ra ngoài VPS (rclone) **[CẦN NƠI LƯU TRỮ + THÔNG TIN ĐĂNG NHẬP]**
-
-Dùng rclone, hỗ trợ Google Drive, Cloudflare R2, Backblaze B2, S3, ... Ví dụ cấu hình:
-
-1. Tạo file `deploy/rclone/rclone.conf` (đã nằm trong `.gitignore`, không commit). Cách dễ nhất là chạy trình hướng dẫn:
-   ```sh
-   docker run --rm -it -v "$PWD/deploy/rclone:/config/rclone" rclone/rclone config
-   ```
-   Đặt tên remote, ví dụ `offsite`.
-2. Trong `.env`:
-   ```sh
-   OFFSITE_RCLONE_REMOTE=offsite:sotro-backups
-   COMPOSE_PROFILES=offsite
-   ```
-3. Khởi động: `docker compose -f docker-compose.prod.yml up -d`.
-4. Thử ngay: `docker compose -f docker-compose.prod.yml run --rm -e OFFSITE_RUN_ON_START=true offsite` (xem log, rồi kiểm tra file xuất hiện trên remote; nhấn Ctrl+C sau dòng "xong").
-
-Service `offsite` chạy lúc **03:00 giờ Việt Nam**, `rclone copy` các file `sotro-*.dump` lên remote và xóa bản trên remote cũ hơn `OFFSITE_RETENTION_DAYS` (30 ngày). Nên mã hóa dữ liệu (remote kiểu `crypt` của rclone) vì backup chứa dữ liệu cá nhân (CCCD đã mã hóa bằng `CRYPTO_KEY`, nhưng tên, số điện thoại thì không).
-
-### 7.3. Diễn tập khôi phục (làm ít nhất mỗi quý một lần)
-
-Khôi phục vào database thử `sotro_restore` (an toàn, không đụng database đang chạy):
-
-```sh
-ls backups/                                         # chọn file
-docker compose -f docker-compose.prod.yml exec backup \
-  sh /scripts/restore.sh /backups/sotro-20261127T193000Z.dump
-# kỳ vọng: "[restore] xong: database 'sotro_restore' có N bảng trong schema public"
-
-# kiểm tra dữ liệu
-docker compose -f docker-compose.prod.yml exec db psql -U sotro -d sotro_restore -c "select count(*) from owner"
-# dọn sau khi kiểm tra
-docker compose -f docker-compose.prod.yml exec db psql -U sotro -d postgres -c "DROP DATABASE sotro_restore"
-```
-
-Khôi phục thật khi sự cố (**ghi đè dữ liệu hiện tại**, script từ chối nếu thiếu `--yes`):
-
-```sh
-docker compose -f docker-compose.prod.yml stop backend
-docker compose -f docker-compose.prod.yml exec backup \
-  sh /scripts/restore.sh --target-db sotro --yes /backups/<file>.dump
-docker compose -f docker-compose.prod.yml start backend
-```
-
-Nếu chuyển sang VPS mới: dựng stack như mục 3 (với **cùng `CRYPTO_KEY`**), chép file dump vào `./backups`, chạy lệnh khôi phục thật ở trên.
-
-## 8. Chạy thử cục bộ (không cần tên miền)
-
-```sh
-cp .env.example .env.local-test       # điền giá trị thử, KHÔNG commit (đã bị .gitignore)
-# thêm vào file: WEB_HTTP_PORT=8088, WEB_HTTPS_PORT=8443, NGINX_CONF=./deploy/nginx/nginx.local.conf
+cp .env.example .env.local-test
+# thêm WEB_HTTP_PORT=8088, WEB_HTTPS_PORT=8443, NGINX_CONF=./deploy/nginx/nginx.local.conf
 docker compose -f docker-compose.prod.yml --env-file .env.local-test up -d --build
-curl -i http://localhost:8088/                 # trang Angular
-curl -i http://localhost:8088/api/v1/auth/me   # 401 nghĩa là proxy hoạt động
-docker compose -f docker-compose.prod.yml --env-file .env.local-test down -v   # dọn, xóa cả dữ liệu thử
+curl -i http://localhost:8088/
+docker compose -f docker-compose.prod.yml --env-file .env.local-test down -v
 ```
 
-## 9. Xử lý sự cố nhanh
+File `.env.local-test` bị `.gitignore` (mẫu `.env.*`). Đừng commit.
 
-| Hiện tượng | Kiểm tra |
-|---|---|
-| `web` không lên, log báo thiếu `fullchain.pem` | Chưa cấp chứng chỉ: làm mục 3.1, hoặc tạm đặt `NGINX_CONF=./deploy/nginx/nginx.local.conf` |
-| Backend restart liên tục | `logs backend`: thường do sai `POSTGRES_PASSWORD` (volume db đã tạo với mật khẩu cũ) hoặc `JWT_SECRET`/`CRYPTO_KEY` ngắn hơn 32 ký tự |
-| 502 từ Nginx | Backend chưa khởi động xong (đợi ~30 giây) hoặc đang lỗi |
-| 429 khi đăng nhập | Quá giới hạn 10 yêu cầu/phút/IP của Nginx; đợi một phút |
-| Trang trắng sau khi nâng Angular, console báo lỗi CSP | Hash của script inline trong `deploy/nginx/nginx.prod.conf` đã đổi, xem mục 10 |
-| Ổ đĩa đầy | `docker system df`, `docker image prune -f`, kiểm tra `./backups` |
-
-## 10. Ghi chú về CSP
-
-CSP trong Nginx cho phép: script cùng origin và một đoạn script inline cố định do Angular chèn vào `index.html` (nạp CSS quan trọng), style inline (ng-zorro cần), ảnh từ `self`, `data:` và `https://img.vietqr.io`. Nếu sau khi nâng Angular trang không nạp style, mở console của trình duyệt: lỗi CSP sẽ in ra đúng giá trị `sha256-...` mong đợi. Thay giá trị đó trong `nginx.prod.conf` và `nginx.local.conf`, rồi `docker compose -f docker-compose.prod.yml up -d web`. Nếu thêm font Google hoặc CDN khác thì phải bổ sung nguồn tương ứng vào CSP.
-
-Nếu đặt Nginx sau Cloudflare hoặc proxy khác, `X-Forwarded-For` hiện lấy `$remote_addr` (IP của proxy đó), rate limit sẽ tính theo IP proxy: cần cấu hình `real_ip` trước.
-
-## 11. Danh sách kiểm tra bảo mật
-
-- [ ] `.env` quyền 600, không có trong git (`git status` sạch), đã lưu bản sao `CRYPTO_KEY` ngoài VPS
-- [ ] Mọi giá trị `change-me` đã thay; `JWT_SECRET`, `CRYPTO_KEY` dài ≥ 32 ký tự, ngẫu nhiên
-- [ ] Tường lửa chỉ mở 22/80/443; SSH dùng khóa, tắt đăng nhập mật khẩu và root
-- [ ] `docker compose ps` chỉ `web` có cổng công bố ra ngoài
-- [ ] `curl -I https://DOMAIN/actuator/health` và `/v3/api-docs` trả 404
-- [ ] HTTP chuyển sang HTTPS; có header HSTS (`curl -I https://DOMAIN`)
-- [ ] Chứng chỉ có cron gia hạn, đã chạy `renew --dry-run` thành công
-- [ ] Backup chạy hằng ngày, đã đẩy ra ngoài VPS, đã diễn tập khôi phục ít nhất một lần
-- [ ] Hệ điều hành cập nhật bản vá (`unattended-upgrades`), Docker cập nhật định kỳ
-- [ ] Có ping giám sát trang chủ
-
-## 12. Việc nào cần bạn tự làm
-
-| Việc | Cần |
-|---|---|
-| Thuê/chuẩn bị VPS, cài Docker, mở tường lửa | VPS |
-| Mua tên miền, trỏ bản ghi A | Tên miền |
-| Cấp chứng chỉ Let's Encrypt, cron gia hạn | VPS + tên miền + email |
-| Điền `.env` bằng giá trị bí mật thật | Tự tạo bằng `openssl` |
-| Cấu hình đẩy backup ra ngoài | Tài khoản dịch vụ lưu trữ (Drive/R2/B2/S3) + file `rclone.conf` |
-| Tự xác minh quy định bảo vệ dữ liệu cá nhân hiện hành | Người vận hành |
+CSP: xem mục 11. Nếu Nginx VPS đứng sau Cloudflare, `$remote_addr` là IP proxy; cần `real_ip` (bản `nginx.behind-proxy.conf` đã làm việc đó cho đường GHCR).

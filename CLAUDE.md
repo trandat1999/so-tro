@@ -194,4 +194,4 @@ Mỗi giai đoạn làm trong một phiên riêng, hoàn tất đủ code + test
 - [x] Giai đoạn 7: Payment, công nợ
 - [x] Giai đoạn 8: Hóa đơn công khai + VietQR
 - [x] Giai đoạn 9: Dashboard, PWA, tinh chỉnh mobile
-- [ ] Giai đoạn 10: Deploy, backup (đã chuẩn bị xong Docker, Nginx, backup, hướng dẫn trong docs/deploy.md; còn chờ VPS, tên miền và bí mật thật để chạy)
+- [ ] Giai đoạn 10: Deploy, backup (CI đẩy image GHCR đa kiến trúc; `docker-compose.ghcr.yml` kéo image, Nginx HTTP trên `127.0.0.1:8081`, backup giữ nguyên. Máy đích là Ubuntu LAN 192.168.1.138 cạnh DaysLeft. Còn việc trên GitHub và trên máy: quyền Actions, package private, PAT, điền `.env`. Hướng dẫn: docs/deploy.md)

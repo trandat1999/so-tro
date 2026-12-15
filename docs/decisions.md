@@ -318,11 +318,21 @@ Ghi lại các quyết định nghiệp vụ và kỹ thuật, theo quy ước t
 - **Ngân hàng:** ô chọn có tìm kiếm không dấu từ GET /banks, lưu `name` vào `bankName`. Ngân hàng cũ không có trong danh sách hiện "Khác (hiện tại)" kèm gợi ý chưa hỗ trợ QR.
 
 ## Triển khai (DevOps)
+
+### Image GHCR và máy LAN (2026-12-15)
+- **Quyết định:** push `main` (và workflow_dispatch) build hai image đa kiến trúc `linux/amd64` + `linux/arm64`, đẩy lên `ghcr.io/<owner>/so-tro-backend` và `so-tro-web` bằng `GITHUB_TOKEN`. Tag là SHA ngắn 7 ký tự; tag `latest` chỉ gắn khi cả hai image của cùng SHA đã có, để Watchtower không cập nhật một nửa.
+- **Build:** giai đoạn Maven và npm dùng `--platform=$BUILDPLATFORM` vì jar và file tĩnh không phụ thuộc CPU. Image chạy vẫn là JRE Alpine và Nginx Alpine đúng kiến trúc đích.
+- **Máy đích:** Ubuntu Server 26.04 x86_64 trong LAN (`192.168.1.138`), không IP công cộng, đã chạy DaysLeft. `docker-compose.ghcr.yml` kéo image, không build. `docker-compose.prod.yml` giữ nguyên cho VPS tự build và tự giữ TLS.
+- **Bộ nhớ backend:** `mem_limit` / `memswap_limit` 768m. `MaxRAMPercentage=75` đọc trần cgroup (heap khoảng 576 MB). Trước đó Dockerfile đặt phần trăm này nhưng không có trần container, nên JVM có thể lấy 75% RAM cả máy.
+- **Proxy:** web chỉ publish `127.0.0.1:8081`. Nginx HTTP (`nginx.behind-proxy.conf`) tin `X-Forwarded-For` và `X-Forwarded-Proto` từ dải nội bộ. Không 443, không certbot trên đường này. TLS để sau, ở Cloudflare Tunnel hoặc Caddy dùng chung.
+- **Watchtower:** chỉ gắn `com.centurylinklabs.watchtower.enable=true` lên backend và web. Không bật Watchtower thứ hai vì DaysLeft đã chạy một instance label-enable cho cả máy. Profile `watchtower` tắt mặc định, dành cho máy chỉ có Sổ Trọ. Không dùng `WATCHTOWER_SCOPE` trừ khi cả hai app cùng một scope.
+- **Package:** repo public nên package Actions tạo ra có thể public. Người vận hành phải chuyển hai package sang private và giữ quyền Actions write cho repo. Máy chủ dùng PAT classic `read:packages` và `docker login ghcr.io`; Watchtower đọc `~/.docker/config.json` của user đó.
+
 - **Một container web (Nginx)** vừa phục vụ file tĩnh Angular vừa proxy /api/ sang backend: cùng origin nên không cần CORS và không cần profile prod. Chỉ web công bố cổng ra ngoài.
 - **Compose production** đặt `name: sotro-prod` để down -v không đụng volume của môi trường dev.
 - **Sao lưu:** pg_dump -Fc (định dạng custom, tự nén, đuôi .dump, không nén thêm), chạy 02:30 giờ Việt Nam, giữ 14 ngày; đẩy ra ngoài VPS bằng rclone (tùy chọn). Diễn tập khôi phục vào database sotro_restore.
 - **IP khách:** Nginx đặt X-Forwarded-For bằng $remote_addr (không nối chuỗi do khách gửi) để rate limit của backend không bị giả mạo.
-- **CSP:** dùng hash cho script inline của Angular; khi nâng Angular phải tính lại (docs/deploy.md mục 10).
+- **CSP:** dùng hash cho script inline của Angular; khi nâng Angular phải tính lại (docs/deploy.md, mục sự cố). Hash nằm ở cả ba file nginx (prod, local, behind-proxy).
 - **Chặn từ bên ngoài:** /actuator, /v3/api-docs, /swagger-ui trả 404 ở Nginx. Health check chạy bên trong container backend.
 - **Đã kiểm thử cục bộ (30/11/2026):** dựng docker-compose.prod.yml với `nginx.local.conf`; Actuator UP, / và /manifest.webmanifest 200, /api/v1/auth/me 401, đăng ký và GET /banks qua Nginx chạy đúng, `backup.sh` tạo được file .dump. Chưa thử HTTPS, Let's Encrypt, offsite vì cần VPS và tên miền thật.
 

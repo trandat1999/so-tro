@@ -50,10 +50,10 @@
 - [ ] **Theo dõi lỗi bên ngoài** (ví dụ Sentry): hiện chỉ xem log container, health check và cảnh báo thủ công.
 - [ ] **Cảnh báo khi backup hoặc offsite thất bại:** hiện không có thông báo tự động.
 - [ ] **Diễn tập khôi phục định kỳ tự động:** hiện chỉ diễn tập tay theo docs/deploy.md.
-- [ ] **CI build image Docker:** hiện build tay trên VPS hoặc máy phát triển.
+- [x] **CI build image Docker:** workflow Publish images build linux/amd64 + linux/arm64 và đẩy GHCR sau khi CI xanh. Máy chủ kéo image (`docker-compose.ghcr.yml`).
 - [ ] **Rate limit Nginx theo IP:** nhiều người dùng sau cùng một NAT sẽ chia nhau hạn mức. Cân nhắc giới hạn theo tài khoản khi có đăng nhập.
-- [ ] **Cloudflare hoặc proxy phía trước:** nếu đặt sau proxy, phải cấu hình eal_ip trong Nginx, hiện chưa làm.
-- [ ] **Hash CSP inline:** khi nâng Angular phải tính lại hash script inline (có trong docs/deploy.md mục 10).
+- [x] **Nginx sau proxy:** `deploy/nginx/nginx.behind-proxy.conf` tin `X-Forwarded-For` / `X-Forwarded-Proto` từ Caddy hoặc Cloudflare Tunnel trên cùng máy. Việc chạy tunnel hoặc site Caddy làm trên máy chủ, mẫu lệnh trong docs/deploy.md.
+- [ ] **Hash CSP inline:** khi nâng Angular phải tính lại hash script inline (có trong docs/deploy.md, mục sự cố).
 
 ## Giai đoạn 8-9 (phát sinh từ backend)
 - [ ] **Xuất khai báo tạm trú dạng .xlsx:** CSV mở thẳng bằng Excel làm mất số 0 đầu của SĐT và CCCD. Hiện phải nhập bằng "From Text/CSV" và đặt cột là Text. Nên thêm xuất Excel thật.

@@ -1,6 +1,10 @@
-# Cấu hình PRODUCTION của Sổ Trọ (một VPS nhỏ): Nginx (web) + backend + Postgres + backup.
-# Dùng: docker compose -f docker-compose.prod.yml --env-file .env <lệnh>   (hoặc đặt COMPOSE_FILE trong .env)
-# Hướng dẫn đầy đủ: docs/deploy.md. File docker-compose.yml ở thư mục gốc chỉ dành cho DEV.
+# Cấu hình tự BUILD trên máy chủ: Nginx (web) + backend + Postgres + backup, TLS bằng Let's Encrypt.
+# Dùng khi máy là một VPS có IP công cộng và tự giữ chứng chỉ. Lệnh:
+#   docker compose -f docker-compose.prod.yml --env-file .env <lệnh>
+# Hướng dẫn: docs/deploy.md (phụ lục "Tự build trên VPS").
+#
+# Máy LAN không IP công cộng, kéo image từ GHCR và đứng sau proxy chung: dùng docker-compose.ghcr.yml.
+# Không chạy hai file cùng lúc. Cùng project name `sotro-prod` nên dùng chung volume database.
 #
 # Chỉ service `web` công bố cổng ra ngoài (80/443). db và backend chỉ nằm trong mạng nội bộ của Docker.
 

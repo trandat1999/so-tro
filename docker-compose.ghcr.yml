@@ -1,0 +1,154 @@
+# Sổ Trọ trên máy chủ đã có Docker, kéo image từ GHCR (không build trên máy).
+# Máy đích: Ubuntu trong LAN, đứng sau reverse proxy chung (Caddy hoặc Cloudflare Tunnel).
+# DaysLeft trên cùng máy đã chạy MỘT Watchtower cho cả server. File này chỉ gắn label,
+# không tự bật Watchtower. Hướng dẫn: docs/deploy.md.
+#
+#   cp .env.ghcr.example .env
+#   docker compose -f docker-compose.ghcr.yml pull
+#   docker compose -f docker-compose.ghcr.yml up -d
+#
+# docker-compose.prod.yml vẫn là cách tự build image trên máy và tự giữ TLS (Let's Encrypt).
+# Chỉ chạy một trong hai file. Cùng project name `sotro-prod` và volume `sotro-db-data`
+# để chuyển cách này sang cách kia thì dữ liệu Postgres giữ nguyên.
+#
+# web chỉ mở 127.0.0.1 (mặc định :8081). db và backend không công bố cổng.
+
+name: sotro-prod
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sotro}
+      POSTGRES_USER: ${POSTGRES_USER:-sotro}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Cần đặt POSTGRES_PASSWORD trong .env}
+    volumes:
+      - sotro-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    # Không gắn label Watchtower: không để tool tự nâng Postgres.
+    logging: &default-logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  backend:
+    image: ${BACKEND_IMAGE:-ghcr.io/trandat1999/so-tro-backend:latest}
+    mem_limit: 768m
+    # Khóa swap của container bằng đúng trần nhớ, để JVM đọc đúng 768m từ cgroup
+    # (MaxRAMPercentage=75 → heap khoảng 576 MB). Máy không bật swap accounting thì bỏ dòng này.
+    memswap_limit: 768m
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-sotro}
+      DB_USERNAME: ${POSTGRES_USER:-sotro}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Cần đặt POSTGRES_PASSWORD trong .env}
+      JWT_SECRET: ${JWT_SECRET:?Cần đặt JWT_SECRET trong .env}
+      CRYPTO_KEY: ${CRYPTO_KEY:?Cần đặt CRYPTO_KEY trong .env}
+      # false: không trả mã quên mật khẩu trong API. Không bật true trên server.
+      PASSWORD_RESET_EXPOSE_CODE: ${PASSWORD_RESET_EXPOSE_CODE:-false}
+      ADMIN_NAME: ${ADMIN_NAME:-Quản trị}
+      ADMIN_PHONE: ${ADMIN_PHONE:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # Ghi đè ENV trong image. Đổi biến này thì phải giữ MaxRAMPercentage, vì không có -Xmx cố định.
+      JAVA_TOOL_OPTIONS: "${JAVA_TOOL_OPTIONS:--XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=40.0 -XX:+ExitOnOutOfMemoryError}"
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *default-logging
+
+  web:
+    image: ${WEB_IMAGE:-ghcr.io/trandat1999/so-tro-web:latest}
+    environment:
+      # Chỉ thay ${DOMAIN} nếu template có biến đó. nginx.behind-proxy.conf không dùng DOMAIN,
+      # nhưng filter vẫn cần để envsubst không xóa biến nginx ($host, $uri, ...).
+      NGINX_ENVSUBST_FILTER: "^DOMAIN$$"
+    ports:
+      # Giá trị đầy đủ "127.0.0.1:8081", không chỉ số cổng, để không lộ ra LAN.
+      - "${WEB_HTTP_PORT:-127.0.0.1:8081}:80"
+    volumes:
+      - ${NGINX_CONF:-./deploy/nginx/nginx.behind-proxy.conf}:/etc/nginx/templates/default.conf.template:ro
+      - ./deploy/nginx/app-locations.conf:/etc/nginx/snippets/app-locations.conf:ro
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Sao lưu Postgres hằng ngày lúc 02:30 giờ Việt Nam, ghi vào ./backups.
+  # Không gắn label Watchtower.
+  backup:
+    image: postgres:17-alpine
+    command: ["sh", "/scripts/backup-loop.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-sotro}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Cần đặt POSTGRES_PASSWORD trong .env}
+      PGDATABASE: ${POSTGRES_DB:-sotro}
+      BACKUP_DIR: /backups
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      BACKUP_RUN_ON_START: ${BACKUP_RUN_ON_START:-false}
+    volumes:
+      - ./deploy/backup:/scripts:ro
+      - ./backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Đẩy ./backups ra ngoài bằng rclone. Bật: --profile offsite và OFFSITE_RCLONE_REMOTE.
+  # File deploy/rclone/rclone.conf không commit.
+  offsite:
+    image: rclone/rclone:latest
+    profiles: ["offsite"]
+    entrypoint: ["sh", "/scripts/offsite-loop.sh"]
+    environment:
+      OFFSITE_RCLONE_REMOTE: ${OFFSITE_RCLONE_REMOTE:-}
+      OFFSITE_RETENTION_DAYS: ${OFFSITE_RETENTION_DAYS:-30}
+      OFFSITE_RUN_ON_START: ${OFFSITE_RUN_ON_START:-false}
+      RCLONE_CONFIG: /config/rclone/rclone.conf
+    volumes:
+      - ./deploy/backup:/scripts:ro
+      - ./backups:/backups:ro
+      - ./deploy/rclone:/config/rclone
+    restart: unless-stopped
+    logging: *default-logging
+
+  # CHỈ khi máy chủ không có Watchtower nào khác. DaysLeft đã chạy một instance
+  # (label-enable, mount ~/.docker/config.json) thì KHÔNG bật profile này.
+  # Một máy một Watchtower. Không đặt WATCHTOWER_SCOPE: scope khác nhau thì
+  # Watchtower của DaysLeft sẽ bỏ qua container của Sổ Trọ. Nếu bắt buộc dùng scope
+  # thì cả hai app phải cùng một giá trị scope và cùng label com.centurylinklabs.watchtower.scope.
+  watchtower:
+    image: containrrr/watchtower:1.7.1
+    profiles: ["watchtower"]
+    environment:
+      WATCHTOWER_LABEL_ENABLE: "true"
+      WATCHTOWER_CLEANUP: "true"
+      WATCHTOWER_POLL_INTERVAL: ${WATCHTOWER_POLL_INTERVAL:-300}
+      DOCKER_CONFIG: /
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${WATCHTOWER_DOCKER_CONFIG:-${HOME}/.docker/config.json}:/config.json:ro
+    restart: unless-stopped
+    logging: *default-logging
+
+volumes:
+  sotro-db-data:

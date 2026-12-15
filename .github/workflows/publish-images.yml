@@ -1,0 +1,123 @@
+# Đẩy image backend và web lên GHCR sau khi CI xanh.
+# Push lên main và chạy tay (workflow_dispatch). Không chạy trên pull request.
+# Test không viết lại ở đây: job `ci` gọi .github/workflows/ci.yml.
+# Tag latest chỉ được gắn khi CẢ HAI image đã push xong đúng SHA, để Watchtower
+# không cập nhật một nửa (backend mới, web cũ).
+# Repo đang public: package do Actions tạo có thể public. Sau lần push đầu phải
+# chuyển so-tro-backend và so-tro-web sang private (xem docs/deploy.md).
+
+name: Publish images
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publish-images-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    permissions:
+      contents: read
+      # Cache Maven/npm của workflow được gọi.
+      actions: write
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backend
+            context: backend
+            image: ghcr.io/${{ github.repository_owner }}/so-tro-backend
+          - name: web
+            context: frontend
+            image: ghcr.io/${{ github.repository_owner }}/so-tro-web
+    steps:
+      - uses: actions/checkout@v4
+
+      # arm64 chạy giai đoạn runtime (apk/adduser, layer nginx) qua QEMU.
+      # Maven và npm nằm ở --platform=$BUILDPLATFORM trong Dockerfile nên vẫn native.
+      - name: QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Đăng nhập GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag SHA ngắn
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ matrix.image }}
+          flavor: |
+            latest=false
+          tags: |
+            type=sha,format=short,prefix=
+
+      - name: Build và push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.context }}/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  latest:
+    name: Gắn tag latest
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Đăng nhập GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 7 ký tự đầu, cùng quy ước với metadata-action (format=short, prefix rỗng).
+      - name: Trỏ latest tới SHA vừa build
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha="${GITHUB_SHA:0:7}"
+          owner="${GITHUB_REPOSITORY_OWNER}"
+          for name in so-tro-backend so-tro-web; do
+            image="ghcr.io/${owner}/${name}"
+            docker buildx imagetools create --tag "${image}:latest" "${image}:${sha}"
+          done

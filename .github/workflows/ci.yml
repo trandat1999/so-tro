@@ -1,9 +1,11 @@
 name: CI
 
+# Pull request chạy file này trực tiếp.
+# Push lên main không chạy file này một lần nữa: workflow "Publish images"
+# gọi lại qua workflow_call, đợi test xong rồi mới build image.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_call:
 
 jobs:
   backend:
